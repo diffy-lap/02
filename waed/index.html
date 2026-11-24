@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07277A">
 <title>واعد — بوابة خدمات ثانوية الدفي</title>
+<meta name="description" content="كل خدمات ثانوية الدفي في مكان واحد: حجز المختبرات والقاعات ومصادر التعلم، والزيارات الفنية، والتصحيح الآلي، وبلاغات السلامة.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:title" content="واعد — بوابة خدمات ثانوية الدفي">
+<meta property="og:description" content="كل خدمات ثانوية الدفي في مكان واحد: الحجوزات والزيارات والتصحيح الآلي وبلاغات السلامة.">
+<meta property="og:url" content="https://diffy-lap.github.io/02/waed/">
+<meta property="og:image" content="https://diffy-lap.github.io/02/waed/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="rc-logo.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="واعد">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +28,7 @@
 /* ===== ألوان هوية الهيئة الملكية ===== */
 :root{
   --navy:#07277A; --navy-2:#10346F; --royal:#2834FF; --violet:#8044FF; --green:#22CC77; --sky:#4FC3FF; --sand:#C9A27E;
-  --ink:#0E1A3A; --ink-2:#47526E; --muted:#7A849C; --line:#E3E7F0; --paper:#F4F6FB; --card:#FFFFFF; --chip:#EEF1FB;
+  --ink:#0E1A3A; --ink-2:#47526E; --muted:#5F6A85; --line:#E3E7F0; --paper:#F4F6FB; --card:#FFFFFF; --chip:#EEF1FB;
   --bar:#2834FF; --bar-soft:#C7CBFF; --ok:#14935A; --shadow:0 1px 2px rgba(14,26,58,.05),0 8px 24px rgba(14,26,58,.06);
   color-scheme:light;
 }
@@ -22,14 +37,17 @@
     --ink:#EAF0FF; --ink-2:#B3BDD6; --muted:#8792AD; --line:#26314A; --paper:#0B1222; --card:#131C31; --chip:#1B2640;
     --bar:#7C83FF; --bar-soft:#2E3768; --ok:#4FD39A; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark;
   }
-  :root:not([data-theme="light"]) .svc,.ev{--ci:color-mix(in srgb,var(--c) 55%,#fff)}
+  :root:not([data-theme="light"]) .svc,:root:not([data-theme="light"]) .ev{--ci:color-mix(in srgb,var(--c) 55%,#fff)}
   :root:not([data-theme="light"]) .ico{background:color-mix(in srgb,var(--c) 28%,transparent)!important}
-  :root:not([data-theme="light"]) .badge i,.ev .svcn i{background:var(--ci)!important}
+  :root:not([data-theme="light"]) .badge i,:root:not([data-theme="light"]) .ev .svcn i{background:var(--ci)!important}
 }
 :root[data-theme="dark"]{
   --ink:#EAF0FF; --ink-2:#B3BDD6; --muted:#8792AD; --line:#26314A; --paper:#0B1222; --card:#131C31; --chip:#1B2640;
   --bar:#7C83FF; --bar-soft:#2E3768; --ok:#4FD39A; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark;
 }
+:root[data-theme="dark"] .svc,:root[data-theme="dark"] .ev{--ci:color-mix(in srgb,var(--c) 55%,#fff)}
+:root[data-theme="dark"] .ico{background:color-mix(in srgb,var(--c) 28%,transparent)!important}
+:root[data-theme="dark"] .badge i,:root[data-theme="dark"] .ev .svcn i{background:var(--ci)!important}
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:84px}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans Arabic","Tajawal",Tahoma,"Segoe UI",sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
@@ -40,13 +58,17 @@ a{color:inherit}
 /* الشريط العلوي */
 .topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0)}
 .topbar .wrap{display:flex;align-items:center;gap:14px;height:68px}
-.topbar img{height:40px;width:auto}
-.topbar .sep{width:1px;height:30px;background:var(--line)}
 .topbar .name b{display:block;font-size:1.25rem;font-weight:700;line-height:1.1;letter-spacing:-.01em}
 .topbar .name span{font-size:.8rem;color:var(--muted)}
 .topbar nav{margin-inline-start:auto;display:flex;gap:4px}
+.topbar .theme{margin-inline-start:4px}
 .topbar nav a{text-decoration:none;color:var(--ink-2);font-weight:500;font-size:.92rem;padding:8px 12px;border-radius:10px}
 .topbar nav a:hover{background:var(--chip);color:var(--ink)}
+.topbar nav a[aria-current="true"]{background:var(--chip);color:var(--ink);font-weight:600}
+.theme{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);cursor:pointer;flex:none}
+.theme:hover{color:var(--ink);background:var(--chip)}
+.theme:focus-visible{outline:3px solid var(--royal);outline-offset:2px}
+.theme svg{width:20px;height:20px}
 
 /* البطاقة الرئيسية */
 .hero{position:relative;overflow:hidden;margin-top:22px;border-radius:28px;color:#fff;
@@ -88,6 +110,14 @@ section{margin-top:40px}
 .svc p{margin:3px 0 0;font-size:.85rem;color:var(--muted);line-height:1.5}
 .badge{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:.78rem;font-weight:600;color:var(--ink-2);background:var(--chip);border-radius:99px;padding:2px 10px}
 .badge i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.group{margin:22px 0 10px;font-size:.9rem;font-weight:600;color:var(--ink-2);display:flex;align-items:center;gap:10px}
+.group:first-child{margin-top:0}
+.group::after{content:"";flex:1;height:1px;background:var(--line)}
+.chart-empty{display:grid;place-items:center;min-height:120px;color:var(--muted);font-size:.9rem;text-align:center;border:1px dashed var(--line);border-radius:14px}
+.warn{display:inline-flex;align-items:center;gap:6px;margin-inline-start:6px}
+.warn summary{cursor:pointer;color:#B45309;font-weight:600;list-style:none;display:inline}
+.warn summary::-webkit-details-marker{display:none}
+.warn[open] span{display:inline;margin-inline-start:4px}
 
 /* اللوحة */
 .grid2{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}
@@ -100,12 +130,12 @@ section{margin-top:40px}
 .hrow .b{height:14px;background:var(--chip);border-radius:4px;overflow:hidden}
 .hrow .b i{display:block;height:100%;background:var(--bar);border-radius:4px;min-width:2px}
 .hrow .val{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
-.cols{position:relative;height:210px;display:grid;grid-template-columns:repeat(12,1fr);gap:8px;align-items:end;border-bottom:1px solid var(--line);padding-top:26px;margin-top:8px}
+.cols{position:relative;height:210px;display:grid;grid-template-columns:repeat(var(--n,14),1fr);gap:8px;align-items:end;border-bottom:1px solid var(--line);padding-top:26px;margin-top:8px}
 .col{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center;cursor:default}
 .col i{display:block;width:100%;max-width:30px;background:var(--bar-soft);border-radius:4px 4px 0 0;min-height:2px}
 .col.cur i{background:var(--bar)}
 .col .tv{position:absolute;font-size:.75rem;font-weight:600;color:var(--ink);transform:translateY(-100%);padding-bottom:3px}
-.xl{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;margin-top:6px;font-size:.72rem;color:var(--muted);text-align:center}
+.xl{display:grid;grid-template-columns:repeat(var(--n,14),1fr);gap:8px;margin-top:6px;font-size:.72rem;color:var(--muted);text-align:center}
 .xl .cur{color:var(--ink);font-weight:600}
 .tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--paper);font-size:.8rem;padding:6px 10px;border-radius:8px;white-space:nowrap;opacity:0;transition:opacity .1s}
 .tip.on{opacity:1}
@@ -133,7 +163,7 @@ footer .mail{display:inline-grid;place-items:center;width:32px;height:32px;borde
 .tabbar{display:none}
 @media (max-width:760px){
   .topbar nav{display:none}
-  .topbar img{height:34px}
+  .topbar .theme{margin-inline-start:auto}
   .hero{padding:26px 22px 44px;border-radius:24px}
   .hero h1{font-size:1.6rem}
   .hero .shapes{width:300px;height:230px;opacity:.55}
@@ -150,6 +180,7 @@ footer .mail{display:inline-grid;place-items:center;width:32px;height:32px;borde
   .cols{gap:4px}.xl{gap:4px}
   .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;inset:auto 0 0 0;z-index:30;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0))}
   .tabbar a{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;font-size:.72rem;color:var(--ink-2);padding:4px 0;border-radius:10px}
+  .tabbar a[aria-current="true"]{color:var(--royal);font-weight:600;background:var(--chip)}
   .tabbar svg{width:22px;height:22px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
@@ -160,6 +191,7 @@ footer .mail{display:inline-grid;place-items:center;width:32px;height:32px;borde
   <div class="wrap">
     <div class="name"><b>واعد</b><span>بوابة خدمات ثانوية الدفي</span></div>
     <nav aria-label="أقسام الصفحة"><a href="#services">الخدمات</a><a href="#stats">المؤشرات</a><a href="#today">اليوم</a></nav>
+    <button class="theme" id="theme" type="button" aria-label="تغيير المظهر"></button>
   </div>
 </header>
 
@@ -174,9 +206,9 @@ footer .mail{display:inline-grid;place-items:center;width:32px;height:32px;borde
       <div class="hello" id="hello">أهلًا بك</div>
       <h1>كل خدمات ثانوية الدفي في مكان واحد</h1>
       <div class="date" id="today-date"></div>
-      <div class="progress" aria-label="تقدّم الفصل الدراسي">
-        <div class="lbl"><span>الفصل الدراسي الأول</span><b id="week-lbl"></b></div>
-        <div class="track"><i id="week-bar" style="width:0"></i></div>
+      <div class="progress">
+        <div class="lbl"><span id="term-name"></span><b id="week-lbl"></b></div>
+        <div class="track" id="week-track" role="progressbar" aria-label="تقدّم الفصل الدراسي" aria-valuemin="0"><i id="week-bar" style="width:0"></i></div>
       </div>
     </div>
   </div>
@@ -190,7 +222,7 @@ footer .mail{display:inline-grid;place-items:center;width:32px;height:32px;borde
 
   <section id="services">
     <div class="sh"><div><h2>الخدمات</h2><p>اختر الخدمة وتنتقل مباشرة إلى صفحة الحجز.</p></div></div>
-    <ul class="services" id="svc-list"></ul>
+    <div id="svc-list"></div>
   </section>
 
   <section id="stats">
@@ -296,12 +328,15 @@ const SERVICES = [
   { key:"links",  c:"#0369A1", title:"روابط تهمك",                   desc:"نسق وبوابة المعلمين ومدرستي في مكان واحد.",          href:"../teacher/" }
 ];
 
-/* التقويم: الأسابيع 6 إلى 19، وإجازة الخريف بعد الأسبوع 13 */
-const FIRST_WEEK = 6, LAST_WEEK = 19, BREAK_AFTER = 13, START_UTC = Date.UTC(2026, 8, 27);
-const HOLIDAYS = ["2026-10-25"];
+/* ===== التقويم الدراسي: عدّل هنا فقط عند بداية كل فصل =====
+   name: اسم الفصل • firstWeek/lastWeek: أول وآخر أسبوع يظهر • start: تاريخ أحد الأسبوع الأول (firstWeek)
+   breakAfter: رقم الأسبوع اللي بعده إجازة أسبوع (0 إذا ما فيه) • holidays: أيام إجازة داخل الأسابيع */
+const TERM = { name:"الفصل الدراسي الأول", firstWeek:6, lastWeek:19, breakAfter:13, start:"2026-09-27", holidays:["2026-10-25"] };
+const FIRST_WEEK = TERM.firstWeek, LAST_WEEK = TERM.lastWeek, BREAK_AFTER = TERM.breakAfter || 0, START_UTC = Date.parse(TERM.start + "T00:00:00Z");
+const HOLIDAYS = TERM.holidays || [];
 const DAY_NAMES = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس"];
 const PN = ["الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة"];
-const weekStart = w => START_UTC + ((w-FIRST_WEEK) + (w>BREAK_AFTER?1:0)) * 7 * 86400000;
+const weekStart = w => START_UTC + ((w-FIRST_WEEK) + (BREAK_AFTER && w>BREAK_AFTER?1:0)) * 7 * 86400000;
 const DAYS = [];
 for (let w=FIRST_WEEK; w<=LAST_WEEK; w++) for (let d=0; d<5; d++){
   const date = new Date(weekStart(w) + d*86400000).toISOString().slice(0,10);
@@ -311,6 +346,10 @@ const weekOf = date => (DAYS.find(d=>d.date===date)||{}).week || null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nf = n => new Intl.NumberFormat("ar-SA-u-nu-latn").format(n);
+/* جمع عربي صحيح: حجز واحد، حجزان، 3 حجوزات، 11 حجزًا */
+const PR = new Intl.PluralRules("ar");
+const bookings = n => ({ zero:"لا حجوزات", one:"حجز واحد", two:"حجزان", few:`${nf(n)} حجوزات`, many:`${nf(n)} حجزًا`, other:`${nf(n)} حجز` })[PR.select(n)];
+const pastBookings = n => ({ zero:"لا حجوزات ماضية", one:"حجز ماضٍ واحد", two:"حجزان ماضيان", few:`${nf(n)} حجوزات ماضية`, many:`${nf(n)} حجزًا ماضيًا`, other:`${nf(n)} حجز ماضٍ` })[PR.select(n)];
 function todayStr(){ const n=new Date(); return new Date(n.getTime()-n.getTimezoneOffset()*60000).toISOString().slice(0,10); }
 const TODAY = todayStr();
 function focusWeek(){ // الأسبوع الجاري، أو القادم في العطلة
@@ -319,6 +358,7 @@ function focusWeek(){ // الأسبوع الجاري، أو القادم في ا
 }
 const WEEK = focusWeek();
 const runningNow = DAYS.some(d=>d.date===TODAY);
+const termOver = TODAY > DAYS[DAYS.length-1].date;
 
 /* الترويسة */
 (function(){
@@ -328,22 +368,38 @@ const runningNow = DAYS.some(d=>d.date===TODAY);
   const g = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(now);
   const hj = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn",{day:"numeric",month:"long",year:"numeric"}).format(now);
   $("today-date").textContent = `${g} · ${hj}`;
-  $("week-lbl").textContent = `الأسبوع ${WEEK} من ${LAST_WEEK}`;
-  $("week-bar").style.width = Math.round(WEEK / LAST_WEEK * 100) + "%";
+  $("term-name").textContent = TERM.name;
+  const label = termOver ? "انتهى الفصل" : `الأسبوع ${WEEK} من ${LAST_WEEK}`;
+  const pct = termOver ? 100 : Math.round(WEEK / LAST_WEEK * 100);
+  $("week-lbl").textContent = label;
+  $("week-bar").style.width = pct + "%";
+  const tr = $("week-track"); tr.setAttribute("aria-valuemax", LAST_WEEK); tr.setAttribute("aria-valuenow", termOver ? LAST_WEEK : WEEK); tr.setAttribute("aria-valuetext", TERM.name + "، " + label);
   $("k-week-s").textContent = `الأسبوع ${WEEK}`;
 })();
 
 /* بطاقات الخدمات */
+const GROUPS = [
+  { title:"حجز المختبرات والقاعات", keys:["lab","res","club","train","meet","studio","exam"] },
+  { title:"الزيارات والاختبارات",   keys:["visit","quiz","grade"] },
+  { title:"أدوات وروابط",           keys:["safety","links"] }
+];
 function renderServices(counts){
-  $("svc-list").innerHTML = SERVICES.map(s=>{
+  const card = s=>{
     const ext = /^https?:/.test(s.href);
-    const n = counts && s.api ? counts[s.key] : null;
-    const badge = n == null ? "" : `<span class="badge"><i></i>${n ? `${nf(n)} ${n===1?"حجز":"حجوزات"} هذا الأسبوع` : "متاح هذا الأسبوع"}</span>`;
+    const n = counts && s.api ? counts[s.key] : 0;
+    const badge = n ? `<span class="badge"><i></i>${bookings(n)} هذا الأسبوع</span>` : "";   // يظهر فقط إذا فيه حجوزات
     return `<li class="svc" style="--c:${s.c}"><a href="${s.href}"${ext?' target="_blank" rel="noopener"':""}>
       <span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true">${FRAME}${ICONS[s.key]||""}</svg></span>
       <span><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p>${badge}</span></a></li>`;
+  };
+  const used = new Set(GROUPS.flatMap(g=>g.keys));
+  const extra = SERVICES.filter(s=>!used.has(s.key));   // خدمة جديدة ما انضافت لمجموعة تظهر في الأخير
+  $("svc-list").innerHTML = GROUPS.concat(extra.length?[{title:"خدمات أخرى", keys:extra.map(s=>s.key)}]:[]).map(g=>{
+    const list = g.keys.map(svcBy).filter(Boolean);
+    return list.length ? `<h3 class="group">${esc(g.title)}</h3><ul class="services">${list.map(card).join("")}</ul>` : "";
   }).join("");
 }
+const svcBy = k => SERVICES.find(s=>s.key===k);
 renderServices(null);
 
 /* ===== جلب البيانات وتوحيدها ===== */
@@ -384,12 +440,19 @@ async function loadAll(){
     })));
   const items = [], failed = [];
   results.forEach((res,i)=>{ if (res.status==="fulfilled") items.push(...res.value); else failed.push(sources[i].title); });
-  render(items.filter(x=>weekOf(x.date)), failed, sources.length);
+  const kept = items.filter(x=>weekOf(x.date));
+  if (failed.length === sources.length && cached){ render(cached.items, failed, sources.length, cached.at); return; }   // كل المصادر فشلت: خلّ آخر بيانات محفوظة
+  render(kept, failed, sources.length, null);
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at:Date.now(), items:kept })); } catch(e){}
 }
+/* آخر بيانات محفوظة في المتصفح تظهر فورًا، وتتحدّث بالخلفية */
+const CACHE_KEY = "waed-cache-v1";
+let cached = null;
+try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch(e){}
+if (cached && Array.isArray(cached.items)) render(cached.items, [], 0, cached.at); else cached = null;
 
 /* ===== العرض ===== */
-const svcBy = k => SERVICES.find(s=>s.key===k);
-function render(items, failed, total){
+function render(items, failed, total, cachedAt){
   const todayItems = items.filter(x=>x.date===TODAY);
   const weekItems = items.filter(x=>weekOf(x.date)===WEEK);
   const past = items.filter(x=>x.date < TODAY && !svcBy(x.svc).noDone);
@@ -399,7 +462,7 @@ function render(items, failed, total){
   $("k-week").textContent = nf(weekItems.length);
   $("k-all").textContent = nf(items.length);
   $("k-done").textContent = past.length ? Math.round(doneN / past.length * 100) + "٪" : "—";
-  $("k-done-s").textContent = past.length ? `${nf(doneN)} من ${nf(past.length)} حجزًا ماضيًا` : "لا توجد حجوزات ماضية بعد";
+  $("k-done-s").textContent = past.length ? `${nf(doneN)} من ${pastBookings(past.length)}` : "لا توجد حجوزات ماضية بعد";
 
   const counts = {}; SERVICES.forEach(s=>counts[s.key]=0); weekItems.forEach(x=>counts[x.svc]++);
   renderServices(counts);
@@ -407,20 +470,27 @@ function render(items, failed, total){
   // أعمدة أفقية: حجوزات الأسبوع حسب الخدمة
   const rows = SERVICES.filter(s=>s.api).map(s=>({ s, n:counts[s.key] })).sort((a,b)=>b.n-a.n);
   const max = Math.max(1, ...rows.map(r=>r.n));
-  $("hbar-sub").textContent = `الأسبوع ${WEEK} — ${nf(weekItems.length)} حجزًا`;
-  $("hbar").innerHTML = rows.map(r=>`<div class="hrow" data-tip="${esc(r.s.title)}: ${nf(r.n)}"><span class="n">${esc(r.s.title.replace(/^حجز /,""))}</span><span class="b"><i style="width:${r.n/max*100}%"></i></span><span class="val">${nf(r.n)}</span></div>`).join("");
+  $("hbar-sub").textContent = `الأسبوع ${WEEK} — ${bookings(weekItems.length)}`;
+  $("hbar").innerHTML = weekItems.length
+    ? rows.map(r=>`<div class="hrow" data-tip="${esc(r.s.title)}: ${bookings(r.n)}"><span class="n">${esc(r.s.title.replace(/^حجز /,""))}</span><span class="b"><i style="width:${r.n/max*100}%"></i></span><span class="val">${nf(r.n)}</span></div>`).join("")
+    : `<div class="chart-empty">ما فيه حجوزات هذا الأسبوع بعد.</div>`;
 
   // أعمدة رأسية: الحجوزات عبر الأسابيع
   const weeks = []; for (let w=FIRST_WEEK; w<=LAST_WEEK; w++) weeks.push({ w, n:items.filter(x=>weekOf(x.date)===w).length });
   const wmax = Math.max(1, ...weeks.map(x=>x.n)), peak = weeks.reduce((a,b)=>b.n>a.n?b:a, weeks[0]);
+  $("cols").style.setProperty("--n", weeks.length); $("xl").style.setProperty("--n", weeks.length);
+  const anyWeek = weeks.some(x=>x.n);
+  $("cols").classList.toggle("hidden", !anyWeek); $("xl").classList.toggle("hidden", !anyWeek);
+  let ce = $("cols-empty"); if (!ce){ ce = document.createElement("div"); ce.id="cols-empty"; ce.className="chart-empty"; ce.textContent="ما فيه حجوزات في هذا الفصل بعد."; $("cols").after(ce); }
+  ce.classList.toggle("hidden", anyWeek);
   $("cols").setAttribute("aria-label", "الحجوزات لكل أسبوع: " + weeks.map(x=>`الأسبوع ${x.w}: ${x.n}`).join("، "));
-  $("cols").innerHTML = weeks.map(x=>`<div class="col${x.w===WEEK?" cur":""}" data-tip="الأسبوع ${x.w}: ${nf(x.n)} حجزًا"><i style="height:${x.n/wmax*100}%"></i>${(x.w===WEEK || (x===peak && x.n)) ? `<span class="tv" style="bottom:${x.n/wmax*100}%">${nf(x.n)}</span>` : ""}</div>`).join("");
+  $("cols").innerHTML = weeks.map(x=>`<div class="col${x.w===WEEK?" cur":""}" data-tip="الأسبوع ${x.w}: ${bookings(x.n)}"><i style="height:${x.n/wmax*100}%"></i>${(x.w===WEEK || (x===peak && x.n)) ? `<span class="tv" style="bottom:${x.n/wmax*100}%">${nf(x.n)}</span>` : ""}</div>`).join("");
   $("xl").innerHTML = weeks.map(x=>`<span class="${x.w===WEEK?"cur":""}">${x.w}</span>`).join("");
   $("wtable").innerHTML = `<tr><th>الأسبوع</th><th>الحجوزات</th></tr>` + weeks.map(x=>`<tr><td>${x.w}</td><td>${x.n}</td></tr>`).join("");
 
   // اليوم
   const day = DAYS.find(d=>d.date===TODAY);
-  $("today-sub").textContent = runningNow ? `${day.day} — ${nf(todayItems.length)} ${todayItems.length===1?"حجز":"حجوزات"} في جميع الخدمات` : "لا يوجد دوام اليوم.";
+  $("today-sub").textContent = runningNow ? `${day.day} — ${bookings(todayItems.length)} في جميع الخدمات` : "لا يوجد دوام اليوم.";
   const sorted = todayItems.slice().sort((a,b)=>(a.period??0)-(b.period??0));
   $("today-list").innerHTML = !runningNow ? `<div class="empty">لا يوجد دوام اليوم. تقدر تحجز للأيام القادمة من الخدمات.</div>`
     : sorted.length ? sorted.map(x=>{ const s = svcBy(x.svc);
@@ -428,8 +498,10 @@ function render(items, failed, total){
       return `<div class="ev" style="--c:${s.c}"><span class="t">${esc(when)}</span><div><span class="svcn"><i></i>${esc(s.title.replace(/^حجز /,""))}</span> ${x.done?'<span class="ok">✓ تم التنفيذ</span>':""}<div><b>${esc(x.teacher)}</b>${x.detail?` <span class="m">— ${esc(x.detail)}</span>`:""}</div></div></div>`; }).join("")
     : `<div class="empty">لا توجد حجوزات اليوم حتى الآن.</div>`;
 
-  const t = new Intl.DateTimeFormat("ar-SA-u-nu-latn",{hour:"numeric",minute:"2-digit"}).format(new Date());
-  $("status").textContent = `آخر تحديث ${t}` + (failed.length ? ` — تعذّر تحميل: ${failed.join("، ")}` : "");
+  const t = new Intl.DateTimeFormat("ar-SA-u-nu-latn",{hour:"numeric",minute:"2-digit"}).format(cachedAt ? new Date(cachedAt) : new Date());
+  const word = n => ({one:"خدمة واحدة", two:"خدمتين", few:`${nf(n)} خدمات`, many:`${nf(n)} خدمة`, other:`${nf(n)} خدمة`})[PR.select(n)];
+  $("status").innerHTML = (cachedAt ? `آخر بيانات محفوظة ${esc(t)}` + (failed.length ? "" : " — جاري التحديث…") : `آخر تحديث ${esc(t)}`)
+    + (failed.length ? `<details class="warn"><summary>⚠ تعذّر تحميل ${word(failed.length)}</summary><span>${esc(failed.join("، "))}</span></details>` : "");
 }
 
 /* تلميح عند المرور على الأعمدة */
@@ -441,6 +513,39 @@ document.addEventListener("pointermove", e=>{
   const x = Math.min(window.innerWidth - tip.offsetWidth - 8, Math.max(8, e.clientX - tip.offsetWidth/2));
   tip.style.left = x + "px"; tip.style.top = (e.clientY - 40) + "px";
 });
+
+/* تمييز القسم الحالي في القائمة العلوية والشريط السفلي */
+(function(){
+  const links = [...document.querySelectorAll('.topbar nav a, .tabbar a')];
+  const mark = id => links.forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+id ? "true" : "false"));
+  const seen = new Map();
+  const io = new IntersectionObserver(es=>{
+    es.forEach(e=>seen.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0));
+    if (window.scrollY < 120){ mark("top"); return; }
+    const best = [...seen.entries()].sort((a,b)=>b[1]-a[1])[0];
+    if (best && best[1] > 0) mark(best[0]);
+  }, { rootMargin:"-80px 0px -45% 0px", threshold:[0,.15,.4,.7] });
+  ["services","stats","today"].forEach(id=>io.observe($(id)));
+  addEventListener("scroll", ()=>{ if (window.scrollY < 120) mark("top"); }, { passive:true });
+  mark("top");
+})();
+
+/* زر المظهر: تلقائي ← فاتح ← داكن، ويُحفظ للزائر */
+(function(){
+  const btn = $("theme"), root = document.documentElement;
+  const ICON = {
+    auto:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>`,
+    light:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>`,
+    dark:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>` };
+  const NAME = { auto:"تلقائي حسب الجهاز", light:"فاتح", dark:"داكن" };
+  let mode = "auto"; try { mode = localStorage.getItem("waed-theme") || "auto"; } catch(e){}
+  const apply = ()=>{
+    if (mode === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", mode);
+    btn.innerHTML = ICON[mode]; btn.title = "المظهر: " + NAME[mode]; btn.setAttribute("aria-label", "تغيير المظهر، الحالي: " + NAME[mode]);
+  };
+  btn.onclick = ()=>{ mode = mode==="auto" ? "light" : mode==="light" ? "dark" : "auto"; try { localStorage.setItem("waed-theme", mode); } catch(e){} apply(); };
+  apply();
+})();
 
 loadAll();
 setInterval(loadAll, 5 * 60 * 1000);
