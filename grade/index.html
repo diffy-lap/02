@@ -65,7 +65,7 @@ textarea{min-height:140px;direction:rtl}
 .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:14px}
 .tab{border:0;background:none;padding:10px 12px;cursor:pointer;color:var(--muted);font-weight:500;border-bottom:3px solid transparent;white-space:nowrap}
 .tab.on{color:var(--accent);border-bottom-color:var(--accent)}
-.keygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px}
+.keygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px}
 .krow{display:flex;align-items:center;gap:6px}
 .krow .n{width:24px;text-align:center;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:700}
 .opt{width:32px;height:32px;border-radius:50%;border:1.6px solid var(--line);background:var(--bg);cursor:pointer;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0}
@@ -124,6 +124,11 @@ th{color:var(--muted);font-weight:500;font-size:12.5px}
 .pts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
 .ptin{width:64px!important;padding:5px 6px!important;text-align:center;direction:ltr}
 .keygrid .ptin{margin-inline-start:4px}
+.tfb{margin-inline-start:auto;height:26px;padding:0 8px;border-radius:13px;border:1.4px dashed var(--line);background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.tfb.on{border-style:solid;border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.krow.tf .opt{border-radius:9px}
+.tfbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.tfbar input{width:150px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;background:var(--surface);padding:9px 14px;cursor:pointer;font-weight:500}
 .seg button.on{background:var(--accent);color:#fff}
@@ -139,6 +144,15 @@ th{color:var(--muted);font-weight:500;font-size:12.5px}
 /* ====================== constants & helpers ====================== */
 const LET_AR = ["أ","ب","ج","د"], LET_EN = ["A","B","C","D"];
 let LET = LET_AR;
+/* true/false questions: same sheet, only the first two bubbles, labelled ص / خ (T / F); key 0 = صح, 1 = خطأ */
+const TF_AR = ["ص","خ"], TF_EN = ["T","F"], TF_WORD_AR = ["صح","خطأ"], TF_WORD_EN = ["True","False"];
+function isTF(ex,i){ return !!(ex && ex.tf && ex.tf[i]); }
+function nOf(ex,i){ return isTF(ex,i)?2:ex.nopt; }
+function lab(ex,i,a){ return a<0?"":isTF(ex,i)?(isEn(ex)?TF_EN:TF_AR)[a]:LET[a]; }
+function tfCount(ex){ return (ex.tf||[]).filter(Boolean).length; }
+/* "1-5, 8" → [0,1,2,3,4,7] */
+function parseNums(txt, max){ const out=new Set(); String(txt||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).split(/[,،\s]+/).forEach(p=>{ const m=p.match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/); if(!m) return; let a=+m[1], b=m[2]?+m[2]:a; if(a>b)[a,b]=[b,a]; for(let i=a;i<=b;i++) if(i>=1&&i<=max) out.add(i-1); }); return [...out].sort((a,b)=>a-b); }
+function numsText(arr){ const r=[]; let i=0; while(i<arr.length){ let j=i; while(j+1<arr.length&&arr[j+1]===arr[j]+1) j++; r.push(j>i?(arr[i]+1)+"-"+(arr[j]+1):String(arr[i]+1)); i=j+1; } return r.join(", "); }
 const FORM_AR = ["أ","ب","ج","د","هـ","و"], FORM_EN = ["A","B","C","D","E","F"];
 let FORM_LET = FORM_AR;
 const isEn = ex => !!ex && ex.lang==="en";
@@ -232,13 +246,14 @@ function withTimeout(p, ms){ return Promise.race([p, new Promise((_,rej)=>setTim
 
 /* ====================== exam model ====================== */
 function newExam(o){
-  const ex = {id:uid(), lowMarks:true, name:o.name||"اختبار جديد", subject:o.subject||"", lang:o.lang==="en"?"en":"ar", nq:o.nq||20, nopt:o.nopt||3, nforms:o.nforms||1, idDigits:o.idDigits||10, keys:[], results:[], created:Date.now()};
+  const ex = {id:uid(), lowMarks:true, name:o.name||"اختبار جديد", subject:o.subject||"", lang:o.lang==="en"?"en":"ar", nq:o.nq||20, nopt:o.nopt||3, nforms:o.nforms||1, idDigits:o.idDigits||10, tf:o.tf||[], keys:[], results:[], created:Date.now()};
   fixKeys(ex); return ex;
 }
 function fixKeys(ex){
   ex.nq=Math.max(1,Math.min(40,ex.nq|0)); ex.nopt=ex.nopt==4?4:3; ex.nforms=Math.max(1,Math.min(MAXF,ex.nforms|0)); ex.idDigits=Math.max(3,Math.min(10,ex.idDigits|0));
+  const tf=ex.tf||[]; ex.tf=Array.from({length:ex.nq},(_,i)=>!!tf[i]);
   ex.keys = ex.keys||[];
-  for(let f=0;f<MAXF;f++){ const k=ex.keys[f]||[]; ex.keys[f]=Array.from({length:ex.nq},(_,i)=> (k[i]!=null && k[i]<ex.nopt)?k[i]:-1); }
+  for(let f=0;f<MAXF;f++){ const k=ex.keys[f]||[]; ex.keys[f]=Array.from({length:ex.nq},(_,i)=> (k[i]!=null && k[i]<nOf(ex,i))?k[i]:-1); }
   ex.keys.length=MAXF;
   // points: one value for every question, or a value per question
   if(ex.ptsMode!=="each") ex.ptsMode="same";
@@ -276,7 +291,7 @@ function layout(ex){
     const c=Math.floor(i/per), r=i%per;
     const numX = en ? (cols===1 ? 60 : (c===0?24:116)) : (cols===1 ? 150 : (c===0?186:94));
     const y=124+r*sp; const opts=[];
-    for(let o=0;o<ex.nopt;o++) opts.push({x: en ? numX+12+o*11 : numX-12-o*11, y, r:3.2});
+    for(let o=0;o<nOf(ex,i);o++) opts.push({x: en ? numX+12+o*11 : numX-12-o*11, y, r:3.2});
     L.q.push({numX, y, opts});
   }
   return L;
@@ -335,6 +350,7 @@ async function renderSheet(ex, pxPerMm=11.811, marksOnly=false){
   g.textAlign=en?"left":"right"; g.fillStyle="#333"; g.font=F(400,3.1);
   const ins=en?["• Fill the bubble completely with a dark pencil.","• Do not write or mark inside the black squares.","• Choose only ONE answer for each question."]
               :["• ظلّل الدائرة كاملة بقلم رصاص غامق.","• لا تكتب ولا تؤشر داخل المربعات السوداء.","• اختر إجابة واحدة فقط لكل سؤال."];
+  if(tfCount(ex)) ins.push(en?"• True/False questions: T = True, F = False.":"• أسئلة الصح والخطأ: ص = صح، خ = خطأ.");
   ins.forEach((t,i)=>g.fillText(t,mx(190)*k,(ex.nforms>1?82:48)*k+i*6*k));
   // questions
   g.strokeStyle="#ccd"; g.lineWidth=0.25*k; g.beginPath(); g.moveTo(20*k,116*k); g.lineTo(190*k,116*k); g.stroke();
@@ -342,7 +358,7 @@ async function renderSheet(ex, pxPerMm=11.811, marksOnly=false){
     if(i%2===0){ g.fillStyle="#f2f4f3"; const xs=[q.opts[q.opts.length-1].x, q.numX], x1=Math.min(...xs)-5, x2=Math.max(...xs)+5; g.fillRect(x1*k,(q.y-3.6)*k,(x2-x1)*k,7.2*k); }
     g.fillStyle="#000"; g.font=F(700,3.6); g.textAlign="center"; g.fillText(String(i+1), q.numX*k, q.y*k);
     g.strokeStyle="#666"; g.lineWidth=0.25*k;
-    q.opts.forEach((b,o)=>bubble(g,k,b,LET[o],3.4));
+    q.opts.forEach((b,o)=>bubble(g,k,b,lab(ex,i,o),3.4));
   });
   g.fillStyle="#888"; g.font=F(400,2.6); g.textAlign="center"; g.fillText(en?"Keep the whole sheet flat so all four black squares are visible":"وجّه الكاميرا للورقة كاملة ومستوية بحيث تظهر المربعات السوداء الأربعة", 105*k, 290*k);
   return cv;
@@ -523,6 +539,8 @@ function homeHTML(){
         <label class="f">عدد النماذج<select id="nF">${[1,2,3,4,5,6].map(v=>`<option ${v===4?"selected":""}>${v}</option>`).join("")}</select></label>
         <label class="f">خانات رقم الطالب<input type="number" id="nD" min="3" max="10" value="10"></label>
       </div>
+      <div class="row" style="margin-top:8px"><label class="f" style="flex-basis:60%">أسئلة صح وخطأ (اختياري)<input type="text" id="nTF" class="ltr" placeholder="أرقامها، مثل: 1-5 أو 1-5، 18"></label>
+        <span class="small muted" style="align-self:end;padding-bottom:10px">لها في الورقة دائرتين بس (ص و خ)، وتقدر تغيّرها بعدين من مفتاح الإجابة.</span></div>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="create">إنشاء الاختبار</button></div>
     </div>`;
 }
@@ -551,7 +569,7 @@ function parseRosterRows(rows){
 function examHTML(){
   const ex=UI.exam;
   const tabs=[["key","المفتاح"],["sheet","ورقة الإجابة"],["scan","التصحيح"],["results","النتائج"],["analysis","تحليل الأسئلة"],["settings","الإعدادات"]];
-  return `<header class="top"><div><h1>${esc(ex.name)}</h1><div class="sub">${ex.subject?esc(ex.subject)+" • ":""}${ex.nq} سؤال • الدرجة ${totalOf(ex)} • ${ex.nopt} خيارات • ${ex.nforms} ${ex.nforms>1?"نماذج":"نموذج"}</div></div><div class="row"><button class="btn" id="toPhone">فتح على الجوال</button><button class="btn" id="back">كل الاختبارات</button></div></header>
+  return `<header class="top"><div><h1>${esc(ex.name)}</h1><div class="sub">${ex.subject?esc(ex.subject)+" • ":""}${ex.nq} سؤال • الدرجة ${totalOf(ex)} • ${ex.nopt} خيارات${tfCount(ex)?` • ${tfCount(ex)} صح وخطأ`:""} • ${ex.nforms} ${ex.nforms>1?"نماذج":"نموذج"}</div></div><div class="row"><button class="btn" id="toPhone">فتح على الجوال</button><button class="btn" id="back">كل الاختبارات</button></div></header>
   <nav class="tabs">${tabs.map(([k,t])=>`<button class="tab ${UI.tab===k?"on":""}" data-tab="${k}">${t}</button>`).join("")}</nav>
   <section id="panel">${({key:keyHTML,sheet:sheetHTML,scan:scanHTML,results:resultsHTML,analysis:analysisHTML,settings:settingsHTML})[UI.tab]()}</section>`;
 }
@@ -574,7 +592,8 @@ function keyHTML(){
       ${ex.ptsMode==="same"?`<label class="small">درجة السؤال <input type="number" id="ptsSame" min="0.25" step="0.25" value="${ex.ptsSame}" class="ptin"></label>`:""}
       <span class="chip">المجموع ${totalOf(ex)}</span></div>
     <p class="small muted">اضغط الإجابة الصحيحة لكل سؤال${ex.nforms>1?" في نموذج "+FORM_LET[f]:""}. مكتمل ${done} من ${ex.nq}.${ex.ptsMode==="each"?" اكتب درجة كل سؤال في الخانة اللي جنبه (نفس الدرجة في كل النماذج).":""}</p>
-    <div class="keygrid">${key.map((v,i)=>`<div class="krow"><span class="n">${i+1}</span>${Array.from({length:ex.nopt},(_,o)=>`<button class="opt ${v===o?"on":""}" data-k="${i}:${o}" aria-label="سؤال ${i+1} الخيار ${LET[o]}">${LET[o]}</button>`).join("")}${ex.ptsMode==="each"?`<input type="number" class="ptin" data-qp="${i}" min="0" step="0.25" value="${ex.qpts[i]}" aria-label="درجة السؤال ${i+1}">`:""}</div>`).join("")}</div>
+    ${ex.bank?(tfCount(ex)?`<p class="small muted">أسئلة صح وخطأ من ملف Word: ${numsText(ex.tf.map((t,i)=>t?i:-1).filter(i=>i>=0))}. في ورقة الإجابة لها دائرتين فقط: ${lab(ex,ex.tf.indexOf(true),0)} = ${isEn(ex)?"True":"صح"}، ${lab(ex,ex.tf.indexOf(true),1)} = ${isEn(ex)?"False":"خطأ"}.</p>`:""):`<div class="tfbar"><label class="small" for="tfNums"><b>أسئلة صح وخطأ</b> (أرقامها)</label><input type="text" id="tfNums" dir="ltr" class="ltr" placeholder="مثال: 1-5، 12" value="${numsText(ex.tf.map((t,i)=>t?i:-1).filter(i=>i>=0))}"><button class="btn small" id="tfApply">تطبيق</button><span class="small muted">أو اضغط «ص/خ» جنب السؤال. سؤال الصح والخطأ له في الورقة دائرتين بس: ${isEn(ex)?"T و F":"ص و خ"}.</span></div>`}
+    <div class="keygrid">${key.map((v,i)=>`<div class="krow ${isTF(ex,i)?"tf":""}"><span class="n">${i+1}</span>${Array.from({length:nOf(ex,i)},(_,o)=>`<button class="opt ${v===o?"on":""}" data-k="${i}:${o}" aria-label="سؤال ${i+1} الخيار ${isTF(ex,i)?(isEn(ex)?TF_WORD_EN:TF_WORD_AR)[o]:LET[o]}">${lab(ex,i,o)}</button>`).join("")}${ex.bank?"":`<button class="tfb ${isTF(ex,i)?"on":""}" data-tf="${i}" title="${isTF(ex,i)?"رجّعه اختيار من متعدد":"خلّه سؤال صح وخطأ"}" aria-pressed="${isTF(ex,i)}">ص/خ</button>`}${ex.ptsMode==="each"?`<input type="number" class="ptin" data-qp="${i}" min="0" step="0.25" value="${ex.qpts[i]}" aria-label="درجة السؤال ${i+1}">`:""}</div>`).join("")}</div>
     <div class="row" style="margin-top:14px"><button class="btn" id="dlKey">تحميل نموذج الإجابة (PDF)</button><span class="small muted">صفحة لكل نموذج، الإجابات الصحيحة مظللة ودرجة كل سؤال</span></div></div>`;
 }
 function sheetHTML(){
@@ -614,7 +633,7 @@ async function renderKey(ex, f, k){
   else g.fillText("نموذج الإجابة"+(ex.nforms>1?" — نموذج "+FORM_LET[f]:"")+"   •   المجموع "+totalOf(ex)+" درجة", 105*k, 33.2*k);
   g.fillStyle="#111";
   L.q.forEach((q,i)=>{ const a=key[i]; if(a>=0){ const b=q.opts[a]; g.beginPath(); g.arc(b.x*k,b.y*k,b.r*0.9*k,0,7); g.fill();
-      g.fillStyle="#fff"; g.font=F(700,2.6); g.fillText(LET[a],b.x*k,(b.y+0.15)*k); g.fillStyle="#111"; }
+      g.fillStyle="#fff"; g.font=F(700,2.6); g.fillText(lab(ex,i,a),b.x*k,(b.y+0.15)*k); g.fillStyle="#111"; }
     const last=q.opts[q.opts.length-1]; g.fillStyle="#07277A"; g.font=F(700,2.7); g.textAlign="center";
     g.fillText("("+qpt(ex,i)+")", (isEn(ex)?last.x+7.5:last.x-7.5)*k, q.y*k); g.fillStyle="#111"; });
   if(ex.nforms>1){ const b=L.form[f]; g.beginPath(); g.arc(b.x*k,b.y*k,b.r*0.9*k,0,7); g.fill(); }
@@ -684,7 +703,7 @@ function reviewHTML(){
    ${exists?'<br><span style="color:var(--warn)">هذا الرقم مصحح من قبل، الحفظ يستبدل النتيجة القديمة.</span>':""}</p>
    <p class="small muted">اضغط على أي سؤال لتغيير الإجابة المقروءة.</p>
    <div class="ansgrid">${R.answers.map((a,i)=>{ const k=key[i]; const cls=a<0?"flag":(k>=0&&a===k?"ok":"no");
-      return `<button class="ans ${cls}" data-a="${i}"><div class="q">${i+1}</div><div class="a">${a>=0?LET[a]:(a===-2?"متعدد":"—")}</div></button>`;}).join("")}</div>
+      return `<button class="ans ${cls}" data-a="${i}"><div class="q">${i+1}</div><div class="a">${a>=0?lab(ex,i,a):(a===-2?"متعدد":"—")}</div></button>`;}).join("")}</div>
    <div class="row" style="margin-top:12px"><button class="btn pri" id="saveRes">حفظ النتيجة${UI.queue.length?" والتالي":""}</button><button class="btn" id="skipRes">تجاهل</button></div>`;
 }
 function stats(ex, list){
@@ -773,8 +792,8 @@ function resultsHTML(){
 function itemStats(ex, f){
   const rs=ex.results.filter(r=>f===-1||r.form===f);
   return Array.from({length:ex.nq},(_,i)=>{
-    const counts=Array(ex.nopt).fill(0); let blank=0, right=0;
-    rs.forEach(r=>{ const a=r.ans[i]; if(a>=0) counts[a]++; else blank++; if(ex.keys[r.form][i]>=0 && a===ex.keys[r.form][i]) right++; });
+    const counts=Array(nOf(ex,i)).fill(0); let blank=0, right=0;
+    rs.forEach(r=>{ const a=r.ans[i]; if(a>=0&&a<counts.length) counts[a]++; else blank++; if(ex.keys[r.form][i]>=0 && a===ex.keys[r.form][i]) right++; });
     return {counts, blank, right, n:rs.length, pct: rs.length? right/rs.length*100 : 0};
   });
 }
@@ -787,8 +806,8 @@ function analysisHTML(){
    <p class="small muted">${n} ورقة${f===-1&&ex.nforms>1?" من كل النماذج (السؤال بنفس رقمه في كل نموذج)":""}. ${hard.length?`أصعب الأسئلة: ${hard.slice(0,5).map(x=>x[1]+1).join("، ")}.`:"ما فيه سؤال نسبة إجابته الصحيحة أقل من 40%."}</p>
    <div class="tablewrap"><table><thead><tr><th>السؤال</th>${f>=0?"<th>الصحيحة</th>":""}<th>أجاب صح</th><th></th>${Array.from({length:ex.nopt},(_,o)=>`<th>${LET[o]}</th>`).join("")}<th>فارغ</th></tr></thead><tbody>
    ${it.map((t,i)=>{const p=Math.round(t.pct), col=p>=70?"var(--good)":p>=40?"var(--warn)":"var(--bad)", k=f>=0?ex.keys[f][i]:-1;
-     return `<tr><td><b>${i+1}</b></td>${f>=0?`<td>${k>=0?LET[k]:"—"}</td>`:""}<td><span class="pill ${p>=70?"g":p>=40?"w":"b"}">${p}%</span></td><td><div class="bar"><i style="width:${p}%;background:${col}"></i></div></td>
-     ${t.counts.map((c,o)=>`<td style="${o===k?"font-weight:700;color:var(--good)":""}">${c}</td>`).join("")}<td class="muted">${t.blank}</td></tr>`;}).join("")}
+     return `<tr><td><b>${i+1}</b></td>${f>=0?`<td>${k>=0?lab(ex,i,k):"—"}</td>`:""}<td><span class="pill ${p>=70?"g":p>=40?"w":"b"}">${p}%</span></td><td><div class="bar"><i style="width:${p}%;background:${col}"></i></div></td>
+     ${t.counts.map((c,o)=>`<td style="${o===k?"font-weight:700;color:var(--good)":""}">${isTF(ex,i)?`<span class="muted small">${lab(ex,i,o)}</span> `:""}${c}</td>`).join("")}${"<td></td>".repeat(ex.nopt-t.counts.length)}<td class="muted">${t.blank}</td></tr>`;}).join("")}
    </tbody></table></div></div>`;
 }
 function settingsHTML(){
@@ -827,6 +846,7 @@ function bind(){
   on("#nSubj","input",e=>{ if(/الإنجليزي|الانجليزي|english/i.test(e.target.value)) $("#nLang").value="en"; });
   on("#create","click",async()=>{
     const ex=newExam({name:$("#nName").value.trim()||"اختبار جديد", subject:$("#nSubj").value.trim(), lang:$("#nLang").value, nq:+$("#nQ").value, nopt:+$("#nOpt").value, nforms:+$("#nF").value, idDigits:+$("#nD").value});
+    const tfi=parseNums($("#nTF").value, ex.nq); if(tfi.length){ tfi.forEach(i=>ex.tf[i]=true); fixKeys(ex); }
     Store.exams.push(ex); Stats.send("exam"); UI.exam=ex; UI.view="exam"; UI.tab="key"; UI.form=0; UI.anForm=ex.nforms>1?-1:0; render(); Store.saveExam(ex);
   });
   on("#saveRoster","click",()=>{
@@ -852,6 +872,10 @@ function bind(){
     ex.results.forEach(r=>{ if(r.form===f) r.score=scoreOf(ex,f,r.ans); });
     render(); queueSave(ex);
   });
+  const setTF=(ex,idx)=>{ const want=new Set(idx); ex.tf=Array.from({length:ex.nq},(_,i)=>want.has(i)); fixKeys(ex); rescore(ex); render(); queueSave(ex); };
+  document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>{ const ex=UI.exam, i=+b.dataset.tf; const cur=ex.tf.map((t,j)=>t?j:-1).filter(j=>j>=0&&j!==i); if(!isTF(ex,i)) cur.push(i); setTF(ex,cur); });
+  on("#tfApply","click",()=>{ const ex=UI.exam, v=$("#tfNums").value, idx=parseNums(v,ex.nq); if(v.trim()&&!idx.length){ toast("اكتب أرقام الأسئلة، مثل 1-5 أو 3، 7"); return; } setTF(ex,idx); toast(idx.length?`صارت ${idx.length} أسئلة صح وخطأ`:"ما فيه أسئلة صح وخطأ"); });
+  on("#tfNums","keydown",e=>{ if(e.key==="Enter") $("#tfApply").click(); });
   if($("#sheetPrev")) sheetPage(UI.exam, UI.perPage||1, 110).then(P=>{ const p=$("#sheetPrev"); if(!p) return; p.width=P.cv.width; p.height=P.cv.height; p.getContext("2d").drawImage(P.cv,0,0); });
   document.querySelectorAll("[data-pp]").forEach(b=>b.onclick=()=>{UI.perPage=+b.dataset.pp;render();});
   on("#keyFile","change",e=>importKey([...e.target.files]));
@@ -876,7 +900,7 @@ function bind(){
   on("#rId","input",e=>{ UI.review.id=toLatinDigits(e.target.value.trim()); });
   on("#rId","change",()=>render());
   on("#rForm","change",e=>{ UI.review.form=+e.target.value; UI.review.formBad=false; render(); });
-  document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.a, R=UI.review, n=UI.exam.nopt; let a=R.answers[i]; a = a<0?0:(a+1>=n?-1:a+1); R.answers[i]=a; render(); });
+  document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.a, R=UI.review, n=nOf(UI.exam,i); let a=R.answers[i]; a = a<0?0:(a+1>=n?-1:a+1); R.answers[i]=a; render(); });
   on("#saveRes","click",()=>{
     const ex=UI.exam, R=UI.review;
     if(!R.id || R.id.includes("?")){ toast("اكتب رقم الطالب كاملًا قبل الحفظ."); return; }
@@ -937,7 +961,7 @@ async function exportXlsx(){
   for(let i=1;i<=ex.nq;i++) head.push("س"+i);
   const sorted=ex.results.slice().sort((a,b)=>clsSort(clsOf(a),clsOf(b))||(sName(a.sid)||a.sid).localeCompare(sName(b.sid)||b.sid,"ar"));
   const toRow=r=>{ const row=[r.sid, sName(r.sid), sCls(r.sid)]; if(ex.nforms>1) row.push(FORM_LET[r.form]);
-    row.push(r.score, totalOf(ex), Math.round(r.score/totalOf(ex)*1000)/10); r.ans.forEach(a=>row.push(a>=0?LET[a]:"")); return row; };
+    row.push(r.score, totalOf(ex), Math.round(r.score/totalOf(ex)*1000)/10); r.ans.forEach((a,i)=>row.push(lab(ex,i,a))); return row; };
   const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]};
   const ws=XLSX.utils.aoa_to_sheet([head,...sorted.map(toRow)]); ws["!cols"]=[{wch:13},{wch:28},{wch:16}]; XLSX.utils.book_append_sheet(wb,ws,"النتائج");
   const classes=classesOf(ex);
@@ -950,9 +974,9 @@ async function exportXlsx(){
       const w=XLSX.utils.aoa_to_sheet([head,...sorted.filter(r=>clsOf(r)===c).map(toRow)]); w["!cols"]=[{wch:13},{wch:28},{wch:16}]; XLSX.utils.book_append_sheet(wb,w,nm); });
   }
   const an=[["السؤال", ...(ex.nforms>1?FORM_LET.slice(0,ex.nforms).map(l=>"مفتاح "+l):["المفتاح"]), "عدد من أجاب صح","نسبة الإجابة الصحيحة %", ...LET.slice(0,ex.nopt), "فارغ"]];
-  itemStats(ex,-1).forEach((t,i)=>an.push([i+1, ...ex.keys.slice(0,ex.nforms).map(k=>k[i]>=0?LET[k[i]]:""), t.right, Math.round(t.pct*10)/10, ...t.counts, t.blank]));
+  itemStats(ex,-1).forEach((t,i)=>an.push([isTF(ex,i)?(i+1)+" (صح وخطأ: "+lab(ex,i,0)+" ثم "+lab(ex,i,1)+")":i+1, ...ex.keys.slice(0,ex.nforms).map(k=>lab(ex,i,k[i])), t.right, Math.round(t.pct*10)/10, ...t.counts, ...Array(ex.nopt-t.counts.length).fill(""), t.blank]));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(an),"تحليل الأسئلة");
-  const kk=[["السؤال","الدرجة",...FORM_LET.slice(0,ex.nforms).map(l=>"نموذج "+l)]]; for(let i=0;i<ex.nq;i++) kk.push([i+1,qpt(ex,i),...ex.keys.slice(0,ex.nforms).map(k=>k[i]>=0?LET[k[i]]:"")]); kk.push(["المجموع",totalOf(ex)]);
+  const kk=[["السؤال","الدرجة",...FORM_LET.slice(0,ex.nforms).map(l=>"نموذج "+l)]]; for(let i=0;i<ex.nq;i++) kk.push([i+1,qpt(ex,i),...ex.keys.slice(0,ex.nforms).map(k=>lab(ex,i,k[i]))]); kk.push(["المجموع",totalOf(ex)]);
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(kk),"مفتاح الإجابة");
   const buf=XLSX.write(wb,{type:"array",bookType:"xlsx"});
   try{ await DL.save({filename:"نتائج - "+(ex.subject?ex.subject+" - ":"")+ex.name+".xlsx", data:new Blob([buf])}); Stats.send("export"); }catch(e){ if(e&&e.code!=="declined") toast("تعذّر التصدير."); }
@@ -968,7 +992,7 @@ const WordX = {
   },
   OPT_RE: /^\s*[\(\[]?\s*([أابجدa-dA-D])\s*[\)\]\-\.ـ:–]\s*([\s\S]*)$/,
   Q_RE: /^\s*(?:س\s*|سؤال\s*|Q\s*)?([0-9٠-٩]{1,3})\s*[\)\-\.ـ:–]\s*([\s\S]*)$/i,
-  ANS_RE: /^\s*(?:الإجابة الصحيحة|الاجابة الصحيحة|الإجابة|الاجابة|الجواب|answer|ans|key)\s*[:：\-–]\s*\(?\s*([أابجدهـa-dA-D1-4١-٤])/i,
+  ANS_RE: /^\s*(?:الإجابة الصحيحة|الاجابة الصحيحة|الإجابة|الاجابة|الجواب|answer|ans|key)\s*[:：\-–]\s*\(?\s*(صحيح|صح|صواب|خطأ|خطا|خاطئ|true|false|[أابجدهـa-dA-D1-4١-٤])/i,
   FIXED_RE: /(كل|جميع)\s*ما\s*(سبق|ذكر)|لا\s*شيء|ليس\s*مما\s*سبق|غير\s*ذلك|all of the above|none of the above|both [a-d] and/i,
   letterIdx(ch){ const m={"أ":0,"ا":0,"ب":1,"ج":2,"د":3,"ه":4,"a":0,"b":1,"c":2,"d":3,"1":0,"2":1,"3":2,"4":3,"١":0,"٢":1,"٣":2,"٤":3}; const r=m[String(ch).toLowerCase()]; return r==null?-1:r; },
   /* flatten the Word HTML into lines, remembering list level and bold/underline */
@@ -1031,12 +1055,29 @@ const WordX = {
       newQ(L.el.innerHTML,t);                                                         // an unnumbered new question
     }
     // decide the right answer of every question
+    const TFM=/[\(\[]\s*(صحيحة|صحيح|صح|صواب|خطأ|خطا|خاطئة|خاطئ|true|false|✓|✔|√|✗|✘|×|x)?\s*[\)\]]\s*\.?\s*$/i;
+    const docT=root.textContent||"", enDoc=(docT.match(/[A-Za-z]/g)||[]).length>(docT.match(/[؀-ۿ]/g)||[]).length;
+    const tfOpts=()=>(enDoc?TF_WORD_EN:TF_WORD_AR).map(t=>({html:t, text:t, star:false, bold:false, und:false, fixed:true}));
+    Q.forEach(q=>{
+      const w=q.opts.map(o=>tfWord(o.text));
+      if(q.opts.length===2 && w[0]>=0 && w[1]>=0 && w[0]!==w[1]){        // «أ) صح  ب) خطأ»
+        q.tf=true; if(w[0]===1){ q.opts.reverse(); }                      // صح always first (ص then خ on the sheet)
+        q.opts.forEach(o=>o.fixed=true); return; }
+      const m=q.opts.length===0 && q.text.match(TFM);
+      if(m || (q.opts.length===0 && q.ansLetter!=null && tfWord(q.ansLetter)>=0)){   // «… ( صح )» or «… (   )» + «الإجابة: خطأ»
+        q.tf=true; q.opts=tfOpts();
+        if(m){ if(m[1]){ const a=tfWord(m[1]); if(a>=0) q.tfAns=a; }
+          q.text=q.text.replace(TFM,"").trim();
+          q.stem=q.stem.replace(/[\(\[](?:\s|&nbsp;|<[^>]+>)*(?:صحيحة|صحيح|صح|صواب|خطأ|خطا|خاطئة|خاطئ|true|false|✓|✔|√|✗|✘|×|x)?(?:\s|&nbsp;|<[^>]+>)*[\)\]](?:\s|&nbsp;|\.)*((?:<\/[^>]+>\s*)*)$/i,"$1"); }
+      }
+    });
     Q.forEach((q,n)=>{
       q.warn=[];
       const st=q.opts.map((o,i)=>o.star?i:-1).filter(i=>i>=0);
       const bo=q.opts.map((o,i)=>o.bold?i:-1).filter(i=>i>=0);
       const un=q.opts.map((o,i)=>o.und?i:-1).filter(i=>i>=0);
-      if(q.ansLetter!=null) q.ans=this.letterIdx(q.ansLetter);
+      if(q.tf && q.tfAns!=null) q.ans=q.tfAns;
+      else if(q.ansLetter!=null) q.ans= q.tf && tfWord(q.ansLetter)>=0 ? tfWord(q.ansLetter) : this.letterIdx(q.ansLetter);
       else if(st.length===1) q.ans=st[0];
       else if(bo.length===1 && q.opts.length>1) q.ans=bo[0];
       else if(un.length===1 && q.opts.length>1) q.ans=un[0];
@@ -1062,14 +1103,16 @@ const WordX = {
     const B=ex.bank, forms=[];
     for(let f=0;f<ex.nforms;f++){
       const r=this.rng(ex.seed+f*7919);
-      const qo = (f===0||!ex.shufQ) ? B.map((_,i)=>i) : this.shuffle(B.map((_,i)=>i),r);
+      // a true/false question only swaps places with another true/false question, so every form shares one answer sheet
+      let qo = B.map((_,i)=>i);
+      if(f>0 && ex.shufQ){ const mc=qo.filter(i=>!B[i].tf), tf=qo.filter(i=>B[i].tf), smc=this.shuffle(mc,r), stf=this.shuffle(tf,r); let a=0,b=0; qo=qo.map(i=>B[i].tf?stf[b++]:smc[a++]); }
       const oo = qo.map(qi=>{ const n=B[qi].opts.length, idx=[...Array(n).keys()];
-        if(f===0||!ex.shufO) return idx;
+        if(f===0||!ex.shufO||B[qi].tf) return idx;
         const free=idx.filter(i=>!B[qi].opts[i].fixed), sh=this.shuffle(free,r); let k=0;
         return idx.map(i=>B[qi].opts[i].fixed?i:sh[k++]); });
       forms.push({q:qo,o:oo});
     }
-    ex.forms=forms;
+    ex.forms=forms; ex.tf=B.map(q=>!!q.tf);
     for(let f=0;f<ex.nforms;f++) ex.keys[f]=forms[f].q.map((qi,pos)=>{ const a=B[qi].ans; return a<0?-1:forms[f].o[pos].indexOf(a); });
   },
   /* ---------- exam paper design (header data, chemistry subscripts, printable PDF page) ---------- */
@@ -1150,7 +1193,7 @@ const WordX = {
       const fm=ex.forms[f];
       const qs=fm.q.map((qi,pos)=>{ const q=ex.bank[qi], opts=fm.o[pos].map(k=>q.opts[k]), cols=this.optCols(opts);
         return `<li class="q"><div class="qh"><span class="n">${pos+1}</span><div class="st">${this.cleanHtml(q.stem,chem,!en)}${each?` <span class="pt">${esc(this.ptsWord(qpt(ex,pos),en))}</span>`:""}</div></div>
-          <div class="opts" style="grid-template-columns:repeat(${cols},1fr)">${opts.map((o,k)=>`<div class="op"><span class="l">${LET[k]}</span><span class="ot">${this.cleanHtml(o.html,chem,!en)}</span></div>`).join("")}</div></li>`; }).join("");
+          <div class="opts" style="grid-template-columns:repeat(${cols},1fr)">${opts.map((o,k)=>`<div class="op"><span class="l">${lab(ex,pos,k)}</span><span class="ot">${this.cleanHtml(o.html,chem,!en)}</span></div>`).join("")}</div></li>`; }).join("");
       forms.push(`<table class="pg" data-f="${f}"><thead><tr><td><div class="sp"></div></td></tr></thead><tfoot><tr><td><div class="sp"></div></td></tr></tfoot><tbody><tr><td>
         <header class="hd"><div class="hr">${T.k1}<br>${T.k2}<br>${T.k3}</div>
           <div class="hc"><h1>${esc(ex.name)}</h1>${sub?`<div class="sub">${sub}</div>`:""}${multi?`<span class="pill">${T.form} (${FORM_LET[f]})</span>`:""}</div>
@@ -1295,7 +1338,7 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
         const tail=each?[T("  ("+this.ptsWord(qpt(ex,pos),en)+")",{s:17,b:true,c:BLUE})]:[];
         kids.push(P([T(" "+(pos+1)+" ",{s:20,b:true,c:"FFFFFF",sh:{type:D.ShadingType.CLEAR,color:"auto",fill:BLUE}}), T("  "), ...stem, ...tail],{before:pos?100:40, after:50, keepNext:true}));
         const cells=[];
-        for(let k=0;k<opts.length;k++) cells.push(cell([P([T(LET[k]+"  ",{s:21,b:true,c:BLUE}), ...(await this.runs(opts[k].html, rtl, {size:21, chem}))],{after:0, keepNext:true})],{w:Math.floor(100/cols),b:TB,m:{top:50,bottom:50,left:120,right:120}}));
+        for(let k=0;k<opts.length;k++) cells.push(cell([P([T(lab(ex,pos,k)+"  ",{s:21,b:true,c:BLUE}), ...(await this.runs(opts[k].html, rtl, {size:21, chem}))],{after:0, keepNext:true})],{w:Math.floor(100/cols),b:TB,m:{top:50,bottom:50,left:120,right:120}}));
         const rows=[]; for(let i=0;i<cells.length;i+=cols){ const r=cells.slice(i,i+cols); while(r.length<cols) r.push(cell([P([],{after:0})],{w:Math.floor(100/cols)})); rows.push(new D.TableRow({children:r, cantSplit:true})); }
         kids.push(table(rows,{cols:Array(cols).fill(100/cols)}));
       }
@@ -1308,7 +1351,7 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
     const head=[rtl?"السؤال":"Q", ...[...Array(ex.nforms).keys()].map(f=>(rtl?"نموذج ":"Form ")+FORM_LET[f])];
     const kc=t=>new D.TableCell({children:[P([T(String(t),{s:22})],{al:C,after:0})]});
     const rows=[new D.TableRow({tableHeader:true, children:head.map(kc)})];
-    for(let i=0;i<ex.nq;i++) rows.push(new D.TableRow({children:[kc(i+1), ...[...Array(ex.nforms).keys()].map(f=>kc(ex.keys[f][i]>=0?LET[ex.keys[f][i]]:"—"))]}));
+    for(let i=0;i<ex.nq;i++) rows.push(new D.TableRow({children:[kc(i+1), ...[...Array(ex.nforms).keys()].map(f=>kc(ex.keys[f][i]>=0?lab(ex,i,ex.keys[f][i]):"—"))]}));
     kk.push(new D.Table({rows, visuallyRightToLeft:rtl, width:{size:100, type:D.WidthType.PERCENTAGE}}));
     const keyDoc=new D.Document({sections:[{properties:{page:{margin:{top:900,bottom:900,left:900,right:900}}}, children:kk}]});
     const doc=new D.Document({creator:"واعد — التصحيح الآلي", sections});
@@ -1330,7 +1373,7 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
       const r=await m.convertToHtml({arrayBuffer:await file.arrayBuffer()},{styleMap:["u => u"], convertImage:m.images.imgElement(img=>img.read("base64").then(b=>({src:"data:"+img.contentType+";base64,"+b})))});
       Q=this.parse(r.value);
     }catch(e){ toast("تعذّرت قراءة الملف."); return; }
-    if(!Q.length){ toast("ما لقيت أسئلة اختيار من متعدد في الملف."); return; }
+    if(!Q.length){ toast("ما لقيت أسئلة اختيار من متعدد أو صح وخطأ في الملف."); return; }
     if(Q.length>40){ toast("الملف فيه "+Q.length+" سؤال، والحد 40. أخذت أول 40."); Q=Q.slice(0,40); }
     const latin=Q.map(q=>q.text).join(" "), en=(latin.match(/[A-Za-z]/g)||[]).length > (latin.match(/[؀-ۿ]/g)||[]).length;
     UI.wordDraft={Q, name:file.name.replace(/\.docx$/i,""), en};
@@ -1342,7 +1385,7 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
     const L=$("#layer");
     L.innerHTML=`<div class="modal"><div class="card" style="max-width:560px;max-height:90vh;overflow:auto">
       <h2>اختبار من ملف Word</h2>
-      <p class="small">لقيت <b>${Q.length}</b> سؤال، ${Q.filter(q=>q.ans>=0).length} منها محددة إجابتها، وعدد الخيارات ${nopt}.</p>
+      <p class="small">لقيت <b>${Q.length}</b> سؤال${Q.some(q=>q.tf)?` (منها ${Q.filter(q=>q.tf).length} صح وخطأ)`:""}، ${Q.filter(q=>q.ans>=0).length} منها محددة إجابتها، وعدد الخيارات ${nopt}.</p>
       ${bad?`<div class="note warn small"><b>تحتاج انتباه:</b><ul style="margin:4px 0 0;padding-inline-start:18px">${bad}</ul>تقدر تكمل وتحدد الإجابات الناقصة بعدين من تبويب المفتاح.</div>`:""}
       <div class="row" style="margin-top:10px"><label class="f" style="flex-basis:100%">اسم الاختبار<input type="text" id="wName" value="${esc(W.name)}"></label></div>
       <div class="row" style="margin-top:8px"><label class="f">المادة<input type="text" id="wSubj" list="subjects" value="${W.en?"اللغة الإنجليزية":""}"></label>
@@ -1351,14 +1394,14 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
         <label class="small"><input type="checkbox" id="wSO" checked> تغيير ترتيب الخيارات</label></div>
       <p class="small muted">النموذج ${W.en?"A":"أ"} بنفس ترتيب ملفك، والباقي بترتيب مختلف. خيارات مثل «جميع ما سبق» تبقى في مكانها.</p>
       <details open style="margin-top:6px"><summary class="small"><b>بيانات رأس ورقة الأسئلة</b></summary>${this.hdrFields(this.hdr(null),"data-wh")}</details>
-      <details class="small"><summary>معاينة أول 3 أسئلة</summary>${Q.slice(0,3).map((q,i)=>`<div style="margin:8px 0"><b>${i+1}) ${esc(q.text)}</b><br>${q.opts.map((o,k)=>`<span style="${k===q.ans?"color:var(--good);font-weight:700":""}">${(W.en?LET_EN:LET_AR)[k]}) ${esc(o.text)}</span>`).join("<br>")}</div>`).join("")}</details>
+      <details class="small"><summary>معاينة أول 3 أسئلة</summary>${Q.slice(0,3).map((q,i)=>`<div style="margin:8px 0"><b>${i+1}) ${esc(q.text)}</b><br>${q.tf?`<span style="color:var(--good);font-weight:700">${q.ans>=0?(W.en?TF_WORD_EN:TF_WORD_AR)[q.ans]:"—"}</span> <span class="muted">(صح وخطأ)</span>`:q.opts.map((o,k)=>`<span style="${k===q.ans?"color:var(--good);font-weight:700":""}">${(W.en?LET_EN:LET_AR)[k]}) ${esc(o.text)}</span>`).join("<br>")}</div>`).join("")}</details>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="wGo">إنشاء الاختبار والنماذج</button><button class="btn" id="wNo">إلغاء</button></div></div></div>`;
     $("#wNo").onclick=()=>{L.innerHTML=""; UI.wordDraft=null;};
     $("#wGo").onclick=async()=>{
       const win=window.open("","_blank");   // opened now, while the click still counts, and filled once the exam is ready
       const ex=newExam({name:$("#wName").value.trim()||W.name, subject:$("#wSubj").value.trim(), lang:W.en?"en":"ar", nq:Q.length, nopt, nforms:+$("#wF").value, idDigits:10});
       document.querySelectorAll("[data-wh]").forEach(inp=>this.setHdr(ex, inp.dataset.wh, inp.value));
-      ex.bank=Q.map(q=>({stem:q.stem, text:q.text, ans:q.ans, opts:q.opts.map(o=>({html:o.html, text:o.text, fixed:o.fixed}))}));
+      ex.bank=Q.map(q=>({stem:q.stem, text:q.text, ans:q.ans, tf:!!q.tf, opts:q.opts.map(o=>({html:o.html, text:o.text, fixed:o.fixed}))}));
       ex.seed=Math.floor(Math.random()*1e9); ex.shufQ=$("#wSQ").checked; ex.shufO=$("#wSO").checked;
       this.buildForms(ex); fixKeys(ex);
       Store.exams.push(ex); Store.saveExam(ex); Stats.send("exam"); L.innerHTML=""; UI.wordDraft=null;
@@ -1376,13 +1419,14 @@ const Share = {
     const k=ex.keys.slice(0,ex.nforms).map(a=>a.map(v=>v<0?"-":String(v)).join(""));
     const o={v:1,lm:ex.lowMarks?1:0,id:ex.id,n:ex.name,s:ex.subject||"",l:ex.lang||"ar",q:ex.nq,o:ex.nopt,f:ex.nforms,d:ex.idDigits,k,pm:ex.ptsMode,ps:ex.ptsSame};
     if(ex.ptsMode==="each") o.pq=ex.qpts;
+    if(tfCount(ex)) o.t=ex.tf.map(t=>t?1:0).join("");
     const b=new TextEncoder().encode(JSON.stringify(o)); let bin=""; b.forEach(c=>bin+=String.fromCharCode(c));
     return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   },
   unpack(str){
     const b=atob(str.replace(/-/g,"+").replace(/_/g,"/")); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
     const o=JSON.parse(new TextDecoder().decode(u)); if(o.v!==1) throw 0;
-    const ex={id:o.id,lowMarks:!!o.lm,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),
+    const ex={id:o.id,lowMarks:!!o.lm,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),tf:[...(o.t||"")].map(c=>c==="1"),
       keys:o.k.map(r=>[...r].map(c=>c==="-"?-1:+c))};
     fixKeys(ex); return ex;
   },
@@ -1404,7 +1448,7 @@ const Share = {
     history.replaceState(null,"",location.pathname);
     let ex; try{ ex=this.unpack(m[1]); }catch(e){ toast("الرابط غير صالح أو ناقص."); return false; }
     const old=Store.exams.find(e=>e.id===ex.id);
-    if(old){ Object.assign(old,{lowMarks:ex.lowMarks,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
+    if(old){ Object.assign(old,{lowMarks:ex.lowMarks,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,tf:ex.tf,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
       fixKeys(old); rescore(old); ex=old; toast("تم تحديث الاختبار من الرابط"); }
     else { Store.exams.push(ex); toast("تمت إضافة الاختبار «"+ex.name+"»"); }
     Store.saveExam(ex); UI.exam=ex; UI.view="exam"; UI.tab="scan"; UI.form=0; UI.anForm=ex.nforms>1?-1:0;
@@ -1416,8 +1460,12 @@ const Share = {
 function ansIndex(v){
   const t=String(v??"").trim().replace(/[()\.\s]/g,""); if(!t) return -1;
   const m={"أ":0,"ا":0,"إ":0,"ب":1,"ج":2,"د":3,"a":0,"b":1,"c":2,"d":3,"1":0,"2":1,"3":2,"4":3,"١":0,"٢":1,"٣":2,"٤":3};
-  const r=m[t.toLowerCase()]; return r==null?-1:r;
+  const r=m[t.toLowerCase()]; if(r!=null) return r; const w=tfWord(t); return w;
 }
+/* صح / خطأ written in a key file or a Word question: 0 = true, 1 = false, -1 = not a true/false word */
+function tfWord(v){ const t=String(v??"").trim().replace(/[()\[\].:\s]/g,"").toLowerCase(); if(!t) return -1;
+  if(/^(ص|صح|صحيح|صحيحة|صواب|نعم|t|true|✓|✔|√)$/.test(t)) return 0;
+  if(/^(خ|خطأ|خطا|خاطئ|خاطئة|غلط|لا|f|false|✗|✘|×|x)$/.test(t)) return 1; return -1; }
 function formIndex(h){ const t=String(h).replace(/نموذج|form|model|الإجابة|answer|key|مفتاح/gi,"").trim().replace(/[()\s]/g,"");
   if(!t) return null; let i=FORM_AR.indexOf(t); if(i<0) i=FORM_EN.indexOf(t.toUpperCase()); if(i<0 && /^[1-6]$/.test(t)) i=+t-1; if(i<0 && t==="ه") i=4; return i<0?null:i; }
 function keyFromRows(ex, rows){
@@ -1433,7 +1481,8 @@ function keyFromRows(ex, rows){
   if(!fCols.length) return null;
   const pts=[]; let any=false;
   rows.slice(hi+1).forEach(r=>{ const q=parseInt(toLatinDigits(r[qCol]||""),10); if(!(q>=1&&q<=ex.nq)) return;
-    fCols.forEach(([j,f])=>{ if(f>=ex.nforms) return; const a=ansIndex(r[j]); if(a>=0&&a<ex.nopt){ (out.forms[f]=out.forms[f]||{})[q-1]=a; any=true; } });
+    fCols.forEach(([j,f])=>{ if(f>=ex.nforms) return; const a=ansIndex(r[j]); if(a>=0&&a<ex.nopt){ (out.forms[f]=out.forms[f]||{})[q-1]=a; any=true;
+      if(!ex.bank && tfWord(r[j])>=0 && !/^[\(\[]?[1-4١-٤][\)\]]?$/.test(r[j]) && !/^[ab]$/i.test(r[j])) (out.tf=out.tf||new Set()).add(q-1); } });
     if(ptCol>=0){ const v=parseFloat(toLatinDigits(r[ptCol]||"")); if(v>=0) pts[q-1]=v; } });
   if(pts.length) out.pts=pts;
   return any?out:null;
@@ -1452,7 +1501,7 @@ async function pdfPages(file){
 }
 async function importKey(files){
   const ex=UI.exam; if(!files.length) return; const msgs=[]; let changed=false;
-  const applyForm=(f,arr,src)=>{ let n=0; for(let i=0;i<ex.nq;i++){ const a=arr[i]; if(a!=null&&a>=0&&a<ex.nopt){ ex.keys[f][i]=a; n++; } } if(n){ changed=true; msgs.push(`نموذج ${FORM_LET[f]}: ${n} من ${ex.nq}${src?" ("+src+")":""}`); } return n; };
+  const applyForm=(f,arr,src)=>{ let n=0; for(let i=0;i<ex.nq;i++){ const a=arr[i]; if(a!=null&&a>=0&&a<nOf(ex,i)){ ex.keys[f][i]=a; n++; } } if(n){ changed=true; msgs.push(`نموذج ${FORM_LET[f]}: ${n} من ${ex.nq}${src?" ("+src+")":""}`); } return n; };
   const fromImage=img=>{ const r=OMR.read(img, ex, 2000); if(!r.ok) return false;
     let f = ex.nforms>1 ? r.form : 0; if(f<0) f=Math.min(UI.form||0, ex.nforms-1);
     const blanks=r.answers.filter(a=>a<0).length; applyForm(f, r.answers, blanks?blanks+" سؤال غير واضح":"");
@@ -1466,6 +1515,7 @@ async function importKey(files){
         const names=wb.SheetNames.slice().sort((a,b)=>(/مفتاح|key/i.test(b)?1:0)-(/مفتاح|key/i.test(a)?1:0));
         for(const n of names){ res=keyFromRows(ex, XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false})); if(res) break; }
         if(!res){ msgs.push(file.name+": ما لقيت أعمدة الإجابات"); continue; }
+        if(res.tf){ res.tf.forEach(i=>ex.tf[i]=true); changed=true; msgs.push("أسئلة صح وخطأ: "+numsText([...res.tf].sort((a,b)=>a-b))); }
         Object.entries(res.forms).forEach(([f,arr])=>applyForm(+f, Array.from({length:ex.nq},(_,i)=>arr[i]), ""));
         if(res.pts && res.pts.some(v=>v>=0)){ const same=res.pts.every(v=>v===res.pts[0]) && res.pts.length>=ex.nq;
           if(same){ ex.ptsMode="same"; ex.ptsSame=res.pts[0]; } else { ex.ptsMode="each"; ex.qpts=ex.qpts.map((v,i)=>res.pts[i]>=0?res.pts[i]:v); }
