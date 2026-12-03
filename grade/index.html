@@ -209,7 +209,7 @@ const School = {
 };
 /* usage counter for Waed's dashboard: sends only the event type and a random device id — never names, IDs or scores */
 const Stats = {
-  API:"",
+  API:"https://script.google.com/macros/s/AKfycbwwjlBl4U2tte4zLtYkwZLyLOrRL8UNxGJmaLY0SDI4NhLzJryPZj3UJPi0gJjNXzDQ2A/exec",
   dev(){ try{ let d=localStorage.getItem("waed-dev"); if(!d){ d=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-6); localStorage.setItem("waed-dev",d); } return d; }catch(e){ return ""; } },
   send(ev){ if(!this.API) return; try{ fetch(this.API,{method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({ev, dev:this.dev()}), keepalive:true}).catch(()=>{}); }catch(e){} }
 };
