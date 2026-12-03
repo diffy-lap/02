@@ -701,6 +701,7 @@ $("teacher").addEventListener("change", e=>{ state.teacher=e.target.value; rende
 pickers = { visit:StudentPicker($("sp-visit")), program:StudentPicker($("sp-program")) };
 
 fillTeachers();
+renderAll();   // اعرض النموذج فورًا، والحجوزات تكمل لما توصل من الخادم
 load();
 </script>
 </body>
