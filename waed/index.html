@@ -123,6 +123,12 @@ section{margin-top:40px}
 .grid2{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 20px;box-shadow:var(--shadow);min-width:0}
 .panel h3{margin:0;font-size:1rem;font-weight:600}
+.gpanel{margin-top:14px}
+.gstats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.gstats div{background:var(--chip);border-radius:14px;padding:12px 14px}
+.gstats b{display:block;font-size:1.6rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.gstats span{font-size:.8rem;color:var(--muted)}
+@media (max-width:760px){.gstats{grid-template-columns:1fr 1fr}}
 .panel .sub{margin:2px 0 14px;font-size:.82rem;color:var(--muted)}
 .hbar{display:grid;gap:10px}
 .hrow{display:grid;grid-template-columns:150px 1fr 34px;align-items:center;gap:10px;font-size:.88rem;position:relative}
@@ -239,6 +245,15 @@ footer .mail{display:inline-grid;place-items:center;width:32px;height:32px;borde
         <details class="tablev"><summary>عرض الأرقام كجدول</summary><table id="wtable"></table></details>
       </div>
     </div>
+    <div class="panel gpanel hidden" id="gpanel">
+      <h3>التصحيح الآلي</h3><p class="sub">عدد الأوراق المصححة من أجهزة المعلمين، بدون أسماء أو درجات.</p>
+      <div class="gstats">
+        <div><b id="g-week">—</b><span>أوراق مصححة هذا الأسبوع</span></div>
+        <div><b id="g-term">—</b><span>أوراق مصححة هذا الفصل</span></div>
+        <div><b id="g-exams">—</b><span>اختبارات أُنشئت هذا الفصل</span></div>
+        <div><b id="g-devs">—</b><span>أجهزة استخدمته هذا الفصل</span></div>
+      </div>
+    </div>
     <p class="status" id="status"></p>
   </section>
 
@@ -323,7 +338,7 @@ const SERVICES = [
   { key:"studio", c:"#B07A12", title:"حجز الأستوديو المدرسي",        desc:"احجز الأستوديو لتسجيل صوتي أو مرئي.",                  href:"../studio/",   api:"https://script.google.com/macros/s/AKfycbyYR3qxRqobK2SyvRGQL2QDanC3J9XuartNBEQ9nTyz5PpSUdG7GQu5b-SpFaBbsRIe-g/exec" },
   { key:"exam",   c:"#4B5563", title:"حجز مركز الاختبارات المحوسبة", desc:"احجز المركز لاختبار إلكتروني لطلابك.",                   href:"../exam/",     api:"https://script.google.com/macros/s/AKfycbxefcOOxxoH-fmYU8yAhD4ync5gnZEz1S-KB5kxZP0XPdJsLUSbIJoHGejXH6CY1BvfOA/exec" },
   { key:"quiz",   c:"#14935A", title:"تقويم الاختبارات القصيرة",     desc:"سجّل اختبارك القصير ووزّع الاختبارات على الأسبوع.",     href:"../quiz/",     api:"https://script.google.com/macros/s/AKfycbwqi1nvZ8pooDL9cTpYvHmX5TluFoQ896D161pUjx9iTnh7KKCJ8jFLu8IltYUeWxa_8w/exec", noDone:true },
-  { key:"grade",  c:"#4338CA", title:"التصحيح الآلي",                desc:"صحّح أوراق الاختيار من متعدد بتصويرها بالجوال، وصدّر النتائج Excel.", href:"../grade/" },
+  { key:"grade",  c:"#4338CA", title:"التصحيح الآلي",                desc:"صحّح أوراق الاختيار من متعدد بتصويرها بالجوال، وصدّر النتائج Excel.", href:"../grade/", stats:"" },
   { key:"safety", c:"#C2410C", title:"بلاغات السلامة والصيانة",      desc:"بلّغ عن خطر أو عطل، وتابع عزل الموقع ومعالجته.",        href:"../safety/" },
   { key:"links",  c:"#0369A1", title:"روابط تهمك",                   desc:"نسق وبوابة المعلمين ومدرستي في مكان واحد.",          href:"../teacher/" }
 ];
@@ -349,6 +364,7 @@ const nf = n => new Intl.NumberFormat("ar-SA-u-nu-latn").format(n);
 /* جمع عربي صحيح: حجز واحد، حجزان، 3 حجوزات، 11 حجزًا */
 const PR = new Intl.PluralRules("ar");
 const bookings = n => ({ zero:"لا حجوزات", one:"حجز واحد", two:"حجزان", few:`${nf(n)} حجوزات`, many:`${nf(n)} حجزًا`, other:`${nf(n)} حجز` })[PR.select(n)];
+const sheetsTxt = n => ({ zero:"لا أوراق", one:"ورقة واحدة", two:"ورقتان", few:`${nf(n)} أوراق`, many:`${nf(n)} ورقة`, other:`${nf(n)} ورقة` })[PR.select(n)];
 const pastBookings = n => ({ zero:"لا حجوزات ماضية", one:"حجز ماضٍ واحد", two:"حجزان ماضيان", few:`${nf(n)} حجوزات ماضية`, many:`${nf(n)} حجزًا ماضيًا`, other:`${nf(n)} حجز ماضٍ` })[PR.select(n)];
 function todayStr(){ const n=new Date(); return new Date(n.getTime()-n.getTimezoneOffset()*60000).toISOString().slice(0,10); }
 const TODAY = todayStr();
@@ -383,11 +399,14 @@ const GROUPS = [
   { title:"الزيارات والاختبارات",   keys:["visit","quiz","grade"] },
   { title:"أدوات وروابط",           keys:["safety","links"] }
 ];
+let GRADE_WEEK = 0, LAST_COUNTS = null;
 function renderServices(counts){
   const card = s=>{
     const ext = /^https?:/.test(s.href);
     const n = counts && s.api ? counts[s.key] : 0;
-    const badge = n ? `<span class="badge"><i></i>${bookings(n)} هذا الأسبوع</span>` : "";   // يظهر فقط إذا فيه حجوزات
+    const g = s.stats ? GRADE_WEEK : 0;
+    const badge = n ? `<span class="badge"><i></i>${bookings(n)} هذا الأسبوع</span>`   // يظهر فقط إذا فيه حجوزات
+                : g ? `<span class="badge"><i></i>${sheetsTxt(g)} هذا الأسبوع</span>` : "";
     return `<li class="svc" style="--c:${s.c}"><a href="${s.href}"${ext?' target="_blank" rel="noopener"':""}>
       <span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true">${FRAME}${ICONS[s.key]||""}</svg></span>
       <span><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p>${badge}</span></a></li>`;
@@ -465,7 +484,7 @@ function render(items, failed, total, cachedAt){
   $("k-done-s").textContent = past.length ? `${nf(doneN)} من ${pastBookings(past.length)}` : "لا توجد حجوزات ماضية بعد";
 
   const counts = {}; SERVICES.forEach(s=>counts[s.key]=0); weekItems.forEach(x=>counts[x.svc]++);
-  renderServices(counts);
+  LAST_COUNTS = counts; renderServices(counts);
 
   // أعمدة أفقية: حجوزات الأسبوع حسب الخدمة
   const rows = SERVICES.filter(s=>s.api).map(s=>({ s, n:counts[s.key] })).sort((a,b)=>b.n-a.n);
@@ -547,8 +566,28 @@ document.addEventListener("pointermove", e=>{
   apply();
 })();
 
-loadAll();
-setInterval(loadAll, 5 * 60 * 1000);
+/* التصحيح الآلي: عدّاد الاستخدام (بدون أسماء أو درجات) */
+async function loadGrade(){
+  const s = SERVICES.find(x=>x.stats); if (!s) return;
+  try {
+    const r = await fetchJson(s.stats + "?t=" + Date.now(), 15000);
+    if (!r || !r.ok || !r.days) return;
+    const ws = new Date(weekStart(WEEK)).toISOString().slice(0,10), we = new Date(weekStart(WEEK) + 7*86400000).toISOString().slice(0,10);
+    const termStart = DAYS[0].date;
+    let week = 0, term = 0, exams = 0; const devs = new Set();
+    Object.entries(r.days).forEach(([d,v])=>{
+      if (d < termStart) return;
+      term += v.sheet||0; exams += v.exam||0; (v.devs||[]).forEach(x=>devs.add(x));
+      if (d >= ws && d < we) week += v.sheet||0;
+    });
+    $("g-week").textContent = nf(week); $("g-term").textContent = nf(term);
+    $("g-exams").textContent = nf(exams); $("g-devs").textContent = nf(devs.size);
+    $("gpanel").classList.remove("hidden");
+    GRADE_WEEK = week; if (LAST_COUNTS) renderServices(LAST_COUNTS);
+  } catch(e){}
+}
+loadAll(); loadGrade();
+setInterval(()=>{ loadAll(); loadGrade(); }, 5 * 60 * 1000);
 </script>
 </body>
 </html>

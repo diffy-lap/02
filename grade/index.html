@@ -207,6 +207,12 @@ const School = {
   },
   clear(){ this.list={}; this.updated=""; this.code=""; try{ localStorage.removeItem(this.KEY); }catch(e){} }
 };
+/* usage counter for Waed's dashboard: sends only the event type and a random device id — never names, IDs or scores */
+const Stats = {
+  API:"",
+  dev(){ try{ let d=localStorage.getItem("waed-dev"); if(!d){ d=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-6); localStorage.setItem("waed-dev",d); } return d; }catch(e){ return ""; } },
+  send(ev){ if(!this.API) return; try{ fetch(this.API,{method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({ev, dev:this.dev()}), keepalive:true}).catch(()=>{}); }catch(e){} }
+};
 /* the school list + the teacher's own additions (his own entries win) */
 function student(id){ const r=Store.roster[id]; if(r) return typeof r==="string"?{name:r,cls:""}:r; const b=School.list[id]; return b?{name:b[0],cls:b[1]||""}:null; }
 function sName(id){ const s=student(id); return s?s.name:""; }
@@ -490,7 +496,7 @@ function render(){
   bind();
 }
 function storageNote(){
-  if(Store.mode==="local") return `<div class="note small">اختباراتك ونتائجك محفوظة على هذا الجهاز وهذا المتصفح فقط. صدّر النتائج لملف Excel بعد كل تصحيح.</div>`;
+  if(Store.mode==="local") return `<div class="note small">اختباراتك ونتائجك محفوظة على هذا الجهاز وهذا المتصفح فقط. صدّر النتائج لملف Excel بعد كل تصحيح.${Stats.API?" (يُرسَل لبوابة واعد عدد الأوراق المصححة فقط، بدون أسماء أو أرقام أو درجات.)":""}</div>`;
   return `<div class="note warn small">الحفظ غير متاح هنا، والبيانات تضيع إذا أُغلقت الصفحة. صدّر النتائج قبل الإغلاق.</div>`;
 }
 function homeHTML(){
@@ -821,7 +827,7 @@ function bind(){
   on("#nSubj","input",e=>{ if(/الإنجليزي|الانجليزي|english/i.test(e.target.value)) $("#nLang").value="en"; });
   on("#create","click",async()=>{
     const ex=newExam({name:$("#nName").value.trim()||"اختبار جديد", subject:$("#nSubj").value.trim(), lang:$("#nLang").value, nq:+$("#nQ").value, nopt:+$("#nOpt").value, nforms:+$("#nF").value, idDigits:+$("#nD").value});
-    Store.exams.push(ex); UI.exam=ex; UI.view="exam"; UI.tab="key"; UI.form=0; UI.anForm=ex.nforms>1?-1:0; render(); Store.saveExam(ex);
+    Store.exams.push(ex); Stats.send("exam"); UI.exam=ex; UI.view="exam"; UI.tab="key"; UI.form=0; UI.anForm=ex.nforms>1?-1:0; render(); Store.saveExam(ex);
   });
   on("#saveRoster","click",()=>{
     const rows=$("#rosterTxt").value.split(/\n/).map(l=>l.split(/[,،;\t]+/));
@@ -875,7 +881,9 @@ function bind(){
     const ex=UI.exam, R=UI.review;
     if(!R.id || R.id.includes("?")){ toast("اكتب رقم الطالب كاملًا قبل الحفظ."); return; }
     const rec={sid:R.id, form:R.form, ans:R.answers.map(a=>a<0?-1:a), score:scoreOf(ex,R.form,R.answers), at:Date.now()};
+    const isNew=!ex.results.some(r=>r.sid===R.id);
     ex.results=ex.results.filter(r=>r.sid!==R.id); ex.results.push(rec); Store.saveExam(ex); Pics.save(ex,R.id,R.canvas,R.H);
+    if(isNew) Stats.send("sheet");
     toast(`تم حفظ ${sName(R.id)||R.id}: ${rec.score} / ${totalOf(ex)}`); nextInQueue();
   });
   on("#skipRes","click",()=>nextInQueue());
@@ -947,7 +955,7 @@ async function exportXlsx(){
   const kk=[["السؤال","الدرجة",...FORM_LET.slice(0,ex.nforms).map(l=>"نموذج "+l)]]; for(let i=0;i<ex.nq;i++) kk.push([i+1,qpt(ex,i),...ex.keys.slice(0,ex.nforms).map(k=>k[i]>=0?LET[k[i]]:"")]); kk.push(["المجموع",totalOf(ex)]);
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(kk),"مفتاح الإجابة");
   const buf=XLSX.write(wb,{type:"array",bookType:"xlsx"});
-  try{ await DL.save({filename:"نتائج - "+(ex.subject?ex.subject+" - ":"")+ex.name+".xlsx", data:new Blob([buf])}); }catch(e){ if(e&&e.code!=="declined") toast("تعذّر التصدير."); }
+  try{ await DL.save({filename:"نتائج - "+(ex.subject?ex.subject+" - ":"")+ex.name+".xlsx", data:new Blob([buf])}); Stats.send("export"); }catch(e){ if(e&&e.code!=="declined") toast("تعذّر التصدير."); }
 }
 
 /* ====================== exam from a Word file: parse, shuffle into forms, export Word ====================== */
@@ -1353,7 +1361,7 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
       ex.bank=Q.map(q=>({stem:q.stem, text:q.text, ans:q.ans, opts:q.opts.map(o=>({html:o.html, text:o.text, fixed:o.fixed}))}));
       ex.seed=Math.floor(Math.random()*1e9); ex.shufQ=$("#wSQ").checked; ex.shufO=$("#wSO").checked;
       this.buildForms(ex); fixKeys(ex);
-      Store.exams.push(ex); Store.saveExam(ex); L.innerHTML=""; UI.wordDraft=null;
+      Store.exams.push(ex); Store.saveExam(ex); Stats.send("exam"); L.innerHTML=""; UI.wordDraft=null;
       UI.exam=ex; UI.view="exam"; UI.tab="key"; UI.form=0; UI.anForm=ex.nforms>1?-1:0; render();
       UI.tab="sheet"; render();
       try{ this.openPrint(ex, win); toast("انفتحت أوراق الأسئلة في صفحة جديدة، اطبعها أو احفظها PDF. نسخة Word وورقة الإجابة هنا."); }
