@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مساعد الاستراتيجيات — واعد</title>
+<meta name="description" content="اكتب درسك وأهدافه واختر استراتيجية التدريس، واحصل على طريقة تطبيقها خطوة بخطوة.">
+<link rel="icon" href="../waed/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F6FB; --surface:#ffffff; --ink:#18231f; --muted:#5f6d68; --line:#E3E7F0;
+  --accent:#07277A; --accent-soft:#e8ebfa; --mark:#22CC77; --mark-soft:#e3f8ec;
+  --good:#1f8a4c; --warn:#b7791f; --bad:#c2410c;
+  --font:"IBM Plex Sans Arabic",Tahoma,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0B1222; --surface:#131C31; --ink:#e6eeeb; --muted:#9aaba5; --line:#26314A;
+  --accent:#8f9bff; --accent-soft:#1B2640; --mark:#f0a93b; --mark-soft:#2c2414; --good:#4ade80; --warn:#fbbf24; --bad:#fb923c; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.6}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+.brand{background:#07277A;color:#fff}
+.brand .in{max-width:900px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.brand img{height:34px;width:auto;background:#fff;border-radius:6px;padding:2px 4px}
+.brand .nm b{display:block;font-size:16px}.brand .nm span{font-size:12px;opacity:.85}
+.brand a{margin-inline-start:auto;color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:5px 10px;white-space:nowrap}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{margin:6px 0 2px;font-size:24px}
+.lead{color:var(--muted);margin:0 0 16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:17px;display:flex;align-items:center;gap:8px}
+.card h2 .n{width:26px;height:26px;border-radius:8px;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+@media (prefers-color-scheme:dark){.card h2 .n{color:#0B1222}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+label.f.wide{grid-column:1/-1}
+label.f b{color:var(--ink);font-weight:500}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+textarea{min-height:96px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.btn{white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.pri{color:#0B1222}}
+.btn.ai{background:linear-gradient(135deg,#07277A,#3b4fd8);border:none;color:#fff}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.btn:focus-visible,.chip:focus-visible,.st:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--muted)}.small{font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:20px;padding:5px 12px;cursor:pointer;font-size:13px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.chip.on{color:#0B1222}}
+.sts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.st{text-align:start;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.st b{font-size:14px}.st span{font-size:12px;color:var(--muted)}
+.st.on{border-color:var(--accent);background:var(--accent-soft)}
+.pick{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);font-size:14px}
+.pick p{margin:2px 0}
+.err{color:var(--bad);font-size:13px;margin:8px 0 0}
+/* plan */
+.plan h3{font-size:16px;margin:18px 0 8px;color:var(--accent)}
+.plan .hd{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted);margin-bottom:6px}
+.plan .hd b{color:var(--ink)}
+.plan .ttl{font-size:20px;margin:0 0 4px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;border-radius:20px;padding:2px 10px;background:var(--mark-soft);color:var(--good);font-weight:700}
+.badge.lib{background:var(--accent-soft);color:var(--accent)}
+.objs{margin:6px 0 0;padding-inline-start:20px}
+.steps{list-style:none;margin:0;padding:0;border-inline-start:3px solid var(--accent-soft);margin-inline-start:30px}
+.steps li{position:relative;padding:0 26px 14px 0;break-inside:avoid}
+.steps li::before{content:attr(data-min);position:absolute;right:-22px;top:0;transform:translateX(50%);min-width:40px;height:24px;padding:0 6px;border-radius:12px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+@media (prefers-color-scheme:dark){.steps li::before{color:#0B1222}}
+.steps li h4{margin:0 0 2px;font-size:15px;padding-inline-start:30px}
+.steps li p{margin:2px 0;padding-inline-start:30px}
+.steps li .who{font-size:13px}
+.steps li .who b{color:var(--accent)}
+.steps li .ex{margin:6px 0 0 0;margin-inline-start:30px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-size:14px;white-space:pre-line}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.two{grid-template-columns:1fr}}
+.box{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.box h4{margin:0 0 4px;font-size:14px}
+.box ul{margin:0;padding-inline-start:18px}
+.tip{background:var(--mark-soft);border:none}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.ainote{font-size:13px;color:var(--muted);margin-top:8px}
+.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hist{display:flex;flex-direction:column;gap:6px}
+.hist button{display:flex;justify-content:space-between;gap:10px;text-align:start;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;cursor:pointer}
+.hist button span{color:var(--muted);font-size:12px;white-space:nowrap}
+.printhead{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff;color:#000;font-size:12.5px}
+  .brand,.noprint,.acts,#form,#stCard,#histCard,h1,.lead{display:none!important}
+  .wrap{padding:0;max-width:none}
+  .card{border:none;padding:0;margin:0}
+  .printhead{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #07277A;padding-bottom:6px;margin-bottom:10px;font-size:12px}
+  .printhead img{height:40px}
+  .steps li::before{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .badge,.tip,.ex{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="brand"><div class="in"><img src="../waed/rc-logo.png" alt="الهيئة الملكية للجبيل وينبع"><div class="nm"><b>واعد</b><span>مساعد الاستراتيجيات — ثانوية الدفي</span></div><a href="../waed/">بوابة واعد</a></div></div>
+<div class="wrap">
+  <h1>مساعد الاستراتيجيات</h1>
+  <p class="lead">اكتب بيانات درسك وأهدافه، واختر استراتيجية التدريس، وستحصل على طريقة تطبيقها خطوة بخطوة.</p>
+
+  <section class="card" id="form">
+    <h2><span class="n">1</span>بيانات الدرس</h2>
+    <div class="grid">
+      <label class="f">المادة<input id="subject" type="text" placeholder="مثل: كيمياء"></label>
+      <label class="f">الصف<input id="grade" type="text" placeholder="مثل: الثاني الثانوي"></label>
+      <label class="f">زمن الحصة (دقيقة)<input id="minutes" type="number" min="10" max="120" value="45"></label>
+      <label class="f">عدد الطلاب (اختياري)<input id="students" type="number" min="1" max="60"></label>
+      <label class="f wide"><b>عنوان الدرس</b><input id="lesson" type="text" placeholder="مثل: المول"></label>
+      <label class="f wide"><b>أهداف الدرس</b> <span>اكتب كل هدف في سطر.</span><textarea id="objectives" placeholder="يعرّف الطالب المول وعدد أفوجادرو.&#10;يحوّل الطالب بين عدد المولات وعدد الجسيمات."></textarea></label>
+      <label class="f wide">ملاحظات عن الفصل (اختياري، تفيد التخصيص بالذكاء الاصطناعي)<input id="notes" type="text" placeholder="مثل: مستويات الطلاب متفاوتة، لا يتوفر مختبر"></label>
+      <label class="f">اسم المعلم (يظهر في الطباعة)<input id="teacher" type="text"></label>
+    </div>
+  </section>
+
+  <section class="card" id="stCard">
+    <h2><span class="n">2</span>الاستراتيجية</h2>
+    <div class="chips" id="cats" role="group" aria-label="تصنيف الاستراتيجيات"></div>
+    <div class="sts" id="sts" role="radiogroup" aria-label="الاستراتيجيات"></div>
+    <div class="pick" id="pick" hidden></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn pri" id="go">اعرض طريقة التطبيق</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+
+  <section class="card plan" id="plan" hidden aria-live="polite"></section>
+
+  <section class="card" id="histCard" hidden>
+    <h2>خطط محفوظة</h2>
+    <p class="small muted">آخر الخطط المخصصة بالذكاء الاصطناعي، محفوظة على هذا الجهاز.</p>
+    <div class="hist" id="hist"></div>
+  </section>
+</div>
+
+<script src="strategies.js"></script>
+<script>
+/* رابط خادم الذكاء الاصطناعي (Apps Script). إن كان فارغًا يبقى زر التخصيص معطلًا */
+const AI_API = "";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY = "waed-lesson", HKEY = "waed-lesson-plans";
+const FIELDS = ["subject","grade","minutes","students","lesson","objectives","notes","teacher"];
+let cat = "all", sel = null, current = null;
+
+/* ---------- حفظ المدخلات ---------- */
+function saveForm(){ const o={sel}; FIELDS.forEach(f=>o[f]=$("#"+f).value); try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
+function loadForm(){ try{ const o=JSON.parse(localStorage.getItem(KEY)||"null"); if(!o) return; FIELDS.forEach(f=>{ if(o[f]!=null) $("#"+f).value=o[f]; }); sel=o.sel||null; }catch(e){} }
+FIELDS.forEach(f=>$("#"+f).addEventListener("input", saveForm));
+
+function data(){
+  const objectives=$("#objectives").value.split(/\n+/).map(s=>s.replace(/^\s*[-•*\d.)]+\s*/,"").trim()).filter(Boolean);
+  return { subject:$("#subject").value.trim(), grade:$("#grade").value.trim(), lesson:$("#lesson").value.trim(), objectives,
+    minutes:Math.max(10,Math.min(120,+$("#minutes").value||45)), students:$("#students").value.trim(), notes:$("#notes").value.trim(), teacher:$("#teacher").value.trim() };
+}
+
+/* ---------- اختيار الاستراتيجية ---------- */
+function renderCats(){
+  $("#cats").innerHTML = [["all","الكل"],...Object.entries(CATS)].map(([k,v])=>`<button class="chip ${cat===k?"on":""}" data-cat="${k}" aria-pressed="${cat===k}">${v}</button>`).join("");
+  document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{ cat=b.dataset.cat; renderCats(); renderSts(); });
+}
+function renderSts(){
+  const list = STRATEGIES.filter(s=>cat==="all"||s.cat===cat);
+  $("#sts").innerHTML = list.map(s=>`<button class="st ${sel===s.id?"on":""}" role="radio" aria-checked="${sel===s.id}" data-st="${s.id}"><b>${esc(s.name)}</b><span>${esc(CATS[s.cat])}</span></button>`).join("");
+  document.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{ sel=b.dataset.st; saveForm(); renderSts(); });
+  const s = STRATEGIES.find(x=>x.id===sel);
+  $("#pick").hidden = !s;
+  if(s) $("#pick").innerHTML = `<p><b>${esc(s.name)}:</b> ${esc(s.brief)}</p><p class="muted small">متى تناسب: ${esc(s.when)}</p>`;
+}
+
+/* ---------- الخطة من المكتبة ---------- */
+function fill(text, d){
+  const O=d.objectives.map(o=>o.replace(/[.。،,]+$/,"")), o1=O[0]||"أهداف الدرس", o2=O[1]||o1, ol=O[O.length-1]||o1;
+  return text.replace(/\{L\}/g,d.lesson).replace(/\{O1\}/g,o1).replace(/\{O2\}/g,o2).replace(/\{OL\}/g,ol);
+}
+function minutesOf(steps, total){
+  const ps=steps.map(s=>s.p), sum=ps.reduce((a,b)=>a+b,0)||1;
+  const m=ps.map(p=>p? Math.max(2,Math.round(p/sum*total)) : 0);
+  let diff=total-m.reduce((a,b)=>a+b,0); const big=m.indexOf(Math.max(...m)); m[big]+=diff;   // المجموع = زمن الحصة
+  return m;
+}
+function libraryPlan(s, d){
+  const mins=minutesOf(s.steps, d.minutes);
+  return { source:"lib", strategy:s.name, overview:s.brief, materials:s.materials, preparation:[],
+    steps:s.steps.map((st,i)=>({ name:st.t, minutes:mins[i], text:fill(st.d,d) })),
+    roles:{teacher:s.teacher, students:s.students}, assessment:{method:s.assess, items:[]}, tips:[s.tip] };
+}
+
+/* ---------- عرض الخطة ---------- */
+function li(arr){ return (arr||[]).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join(""); }
+function renderPlan(p, d){
+  current={p,d};
+  const s = STRATEGIES.find(x=>x.name===p.strategy) || {};
+  const badge = p.source==="ai" ? `<span class="badge">مخصصة لدرسك بالذكاء الاصطناعي</span>` : `<span class="badge lib">خطوات عامة من المكتبة</span>`;
+  const steps = (p.steps||[]).map(st=>{
+    const min = st.minutes ? `${st.minutes} د` : "قبل";
+    let body = st.text ? `<p>${esc(st.text)}</p>` : "";
+    if(st.teacher) body += `<p class="who"><b>المعلم:</b> ${esc(st.teacher)}</p>`;
+    if(st.students) body += `<p class="who"><b>الطلاب:</b> ${esc(st.students)}</p>`;
+    if(st.example) body += `<div class="ex">${esc(st.example)}</div>`;
+    return `<li data-min="${min}"><h4>${esc(st.name)}</h4>${body}</li>`;
+  }).join("");
+  const today = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura",{day:"numeric",month:"long",year:"numeric"});
+  const ai = AI_API
+    ? `<button class="btn ai" id="aiGo">${p.source==="ai"?"أعد التخصيص":"خصّصها على درسي بالذكاء الاصطناعي"}</button>`
+    : `<button class="btn" disabled title="لم تُفعَّل بعد">التخصيص بالذكاء الاصطناعي (قريبًا)</button>`;
+  $("#plan").innerHTML = `
+    <div class="printhead"><div><b>المملكة العربية السعودية</b><br>الهيئة الملكية بالجبيل — ثانوية الدفي</div><img src="../waed/rc-logo.png" alt=""><div style="text-align:left">${esc(d.subject||"")}${d.grade?" — "+esc(d.grade):""}<br>${esc(today)}</div></div>
+    <div class="row" style="justify-content:space-between"><h2 class="ttl">${esc(d.lesson)}</h2>${badge}</div>
+    <div class="hd"><span>الاستراتيجية: <b>${esc(p.strategy)}</b></span><span>زمن الحصة: <b>${d.minutes} دقيقة</b></span>${d.students?`<span>عدد الطلاب: <b>${esc(d.students)}</b></span>`:""}${d.teacher?`<span>المعلم: <b>${esc(d.teacher)}</b></span>`:""}</div>
+    ${d.objectives.length?`<h3>أهداف الدرس</h3><ol class="objs">${li(d.objectives)}</ol>`:""}
+    ${p.overview?`<h3>فكرة التطبيق</h3><p>${esc(p.overview)}</p>`:""}
+    ${(p.preparation&&p.preparation.length)||(p.materials&&p.materials.length)?`<div class="two">
+      ${p.preparation&&p.preparation.length?`<div class="box"><h4>قبل الحصة</h4><ul>${li(p.preparation)}</ul></div>`:""}
+      ${p.materials&&p.materials.length?`<div class="box"><h4>المواد والأدوات</h4><ul>${li(p.materials)}</ul></div>`:""}</div>`:""}
+    <h3>خطوات التطبيق</h3>
+    <ol class="steps">${steps}</ol>
+    ${p.roles?`<div class="two"><div class="box"><h4>دور المعلم</h4><p style="margin:0">${esc(p.roles.teacher)}</p></div><div class="box"><h4>دور الطالب</h4><p style="margin:0">${esc(p.roles.students)}</p></div></div>`:""}
+    ${p.questions&&p.questions.length?`<h3>أسئلة جاهزة</h3><ol class="objs">${li(p.questions)}</ol>`:""}
+    ${p.differentiation?`<h3>مراعاة الفروق الفردية</h3><div class="two"><div class="box"><h4>دعم المتعثرين</h4><p style="margin:0">${esc(p.differentiation.support)}</p></div><div class="box"><h4>إثراء المتفوقين</h4><p style="margin:0">${esc(p.differentiation.enrichment)}</p></div></div>`:""}
+    <h3>التقويم</h3><p>${esc(p.assessment&&p.assessment.method||"")}</p>${p.assessment&&p.assessment.items&&p.assessment.items.length?`<ul>${li(p.assessment.items)}</ul>`:""}
+    ${p.exit_ticket?`<div class="box" style="margin-top:8px"><h4>بطاقة الخروج</h4><p style="margin:0;white-space:pre-line">${esc(p.exit_ticket)}</p></div>`:""}
+    ${p.tips&&p.tips.length?`<div class="box tip" style="margin-top:12px"><h4>نصائح للتطبيق</h4><ul>${li(p.tips)}</ul></div>`:""}
+    <div class="acts">
+      ${ai}
+      <button class="btn" id="printBtn">طباعة / حفظ PDF</button>
+      <button class="btn" id="copyBtn">نسخ النص</button>
+    </div>
+    ${p.source==="lib"&&AI_API?`<p class="ainote">الخطوات أعلاه عامة. التخصيص يكتب أسئلة وأمثلة ومهامًا فعلية من درسك، ويستغرق نحو نصف دقيقة.</p>`:""}
+    <p class="err" id="aiErr" role="alert"></p>`;
+  $("#plan").hidden=false;
+  $("#printBtn").onclick=()=>window.print();
+  $("#copyBtn").onclick=copyText;
+  if($("#aiGo")) $("#aiGo").onclick=customize;
+}
+
+function planText(){
+  const {p,d}=current; const L=[];
+  L.push(`الدرس: ${d.lesson}`); if(d.subject||d.grade) L.push(`${d.subject} — ${d.grade}`);
+  L.push(`الاستراتيجية: ${p.strategy} | زمن الحصة: ${d.minutes} دقيقة`);
+  if(d.objectives.length){ L.push("","الأهداف:"); d.objectives.forEach((o,i)=>L.push(`${i+1}. ${o}`)); }
+  if(p.overview) L.push("","فكرة التطبيق: "+p.overview);
+  if(p.preparation&&p.preparation.length) L.push("","قبل الحصة:",...p.preparation.map(x=>"- "+x));
+  if(p.materials&&p.materials.length) L.push("","المواد: "+p.materials.join("، "));
+  L.push("","خطوات التطبيق:");
+  (p.steps||[]).forEach((s,i)=>{ L.push(`${i+1}) ${s.name}${s.minutes?` (${s.minutes} د)`:""}`); if(s.text) L.push("   "+s.text); if(s.teacher) L.push("   المعلم: "+s.teacher); if(s.students) L.push("   الطلاب: "+s.students); if(s.example) L.push("   مثال: "+s.example); });
+  if(p.questions&&p.questions.length) L.push("","أسئلة:",...p.questions.map((q,i)=>`${i+1}. ${q}`));
+  if(p.differentiation) L.push("","دعم المتعثرين: "+p.differentiation.support,"إثراء المتفوقين: "+p.differentiation.enrichment);
+  if(p.assessment) L.push("","التقويم: "+(p.assessment.method||""),...(p.assessment.items||[]).map(x=>"- "+x));
+  if(p.exit_ticket) L.push("","بطاقة الخروج: "+p.exit_ticket);
+  if(p.tips&&p.tips.length) L.push("","نصائح:",...p.tips.map(x=>"- "+x));
+  return L.join("\n");
+}
+async function copyText(){
+  try{ await navigator.clipboard.writeText(planText()); $("#copyBtn").textContent="تم النسخ ✓"; setTimeout(()=>{ if($("#copyBtn")) $("#copyBtn").textContent="نسخ النص"; },1800); }
+  catch(e){ $("#aiErr").textContent="تعذّر النسخ، حدّد النص يدويًا."; }
+}
+
+/* ---------- التحقق والعرض ---------- */
+function validate(){
+  const d=data(); const s=STRATEGIES.find(x=>x.id===sel);
+  if(!d.lesson){ $("#err").textContent="اكتب عنوان الدرس."; $("#lesson").focus(); return null; }
+  if(!d.objectives.length){ $("#err").textContent="اكتب هدفًا واحدًا على الأقل."; $("#objectives").focus(); return null; }
+  if(!s){ $("#err").textContent="اختر استراتيجية."; return null; }
+  $("#err").textContent=""; return {d,s};
+}
+$("#go").onclick=()=>{ const v=validate(); if(!v) return; renderPlan(libraryPlan(v.s,v.d), v.d); $("#plan").scrollIntoView({behavior:"smooth",block:"start"}); };
+
+/* ---------- التخصيص بالذكاء الاصطناعي ---------- */
+function device(){ let id=localStorage.getItem("waed-device"); if(!id){ id=Math.random().toString(36).slice(2,12)+Date.now().toString(36); try{ localStorage.setItem("waed-device",id); }catch(e){} } return id; }
+function schoolCode(){
+  let c=localStorage.getItem("waed-lesson-code");
+  if(!c){ try{ c=(JSON.parse(localStorage.getItem("waed-grader-school")||"null")||{}).code||""; }catch(e){ c=""; } }   // نفس رمز قائمة الطلاب إن كان محمّلًا
+  if(!c){ c=(prompt("اكتب رمز المدرسة (نفس رمز قائمة الطلاب، ويُطلب من إدارة البوابة):")||"").trim(); }
+  return c;
+}
+const ERR = { code:"رمز المدرسة غير صحيح.", limit_day:"وصلت المدرسة إلى الحد اليومي للتخصيص، حاول غدًا.", limit_device:"وصلت إلى الحد اليومي لهذا الجهاز، حاول غدًا.",
+  setup:"الخدمة لم تُضبط بعد، تواصل مع إدارة البوابة.", api:"تعذّر الاتصال بخدمة الذكاء الاصطناعي، حاول بعد قليل.", parse:"وصل رد غير مكتمل، حاول مرة أخرى.", model:"خدمة الذكاء الاصطناعي غير متاحة الآن.", bad:"البيانات غير مكتملة." };
+async function customize(){
+  const v=validate(); if(!v){ window.scrollTo({top:0,behavior:"smooth"}); return; }
+  const code=schoolCode(); if(!code){ $("#aiErr").textContent="يلزم رمز المدرسة للتخصيص."; return; }
+  const b=$("#aiGo"); b.disabled=true; b.innerHTML=`<span class="spin"></span> جارٍ كتابة الخطة…`; $("#aiErr").textContent="";
+  try{
+    const r=await fetch(AI_API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify({code, device:device(), ...v.d, strategy:v.s.name, strategyBrief:v.s.brief+" خطواتها المعتادة: "+v.s.steps.map(x=>x.t).join("، ")})});
+    const j=await r.json();
+    if(!j.ok){ if(j.error==="code") localStorage.removeItem("waed-lesson-code"); throw new Error(ERR[j.error]||"حدث خطأ، حاول مرة أخرى."); }
+    try{ localStorage.setItem("waed-lesson-code",code); }catch(e){}
+    const P=j.plan||{};
+    const plan={ source:"ai", strategy:v.s.name, overview:P.overview, preparation:P.preparation, materials:P.materials,
+      steps:(P.steps||[]).map(s=>({name:s.name, minutes:+s.minutes||0, teacher:s.teacher, students:s.students, example:s.example})),
+      questions:P.questions, differentiation:P.differentiation, assessment:P.assessment||{}, exit_ticket:P.exit_ticket, tips:P.tips };
+    renderPlan(plan, v.d); saveHist(plan, v.d);
+    $("#plan").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(e){
+    if($("#aiErr")) $("#aiErr").textContent=e.message||"تعذّر الاتصال، تحقق من الإنترنت.";
+    if($("#aiGo")){ $("#aiGo").disabled=false; $("#aiGo").textContent="خصّصها على درسي بالذكاء الاصطناعي"; }
+  }
+}
+
+/* ---------- الخطط المحفوظة ---------- */
+function hist(){ try{ return JSON.parse(localStorage.getItem(HKEY)||"[]"); }catch(e){ return []; } }
+function saveHist(p,d){ const h=hist(); h.unshift({p,d,at:Date.now()}); try{ localStorage.setItem(HKEY, JSON.stringify(h.slice(0,10))); }catch(e){} renderHist(); }
+function renderHist(){
+  const h=hist(); $("#histCard").hidden=!h.length;
+  $("#hist").innerHTML=h.map((x,i)=>`<button data-h="${i}"><b>${esc(x.d.lesson)} — ${esc(x.p.strategy)}</b><span>${new Date(x.at).toLocaleDateString("ar-SA")}</span></button>`).join("");
+  document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{ const x=hist()[+b.dataset.h]; renderPlan(x.p,x.d); $("#plan").scrollIntoView({behavior:"smooth",block:"start"}); });
+}
+
+loadForm(); renderCats(); renderSts(); renderHist();
+</script>
+</body>
+</html>
