@@ -129,6 +129,7 @@ th{color:var(--muted);font-weight:500;font-size:12.5px}
 .krow.tf .opt{border-radius:9px}
 .tfbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .tfbar input{width:150px}
+.idc{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.idc .btn.on{border-color:var(--accent);color:var(--accent)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;background:var(--surface);padding:9px 14px;cursor:pointer;font-weight:500}
 .seg button.on{background:var(--accent);color:#fff}
@@ -234,6 +235,36 @@ function sName(id){ const s=student(id); return s?s.name:""; }
    number is not on the school list, look for the one listed student whose number differs in a single digit
    (or fills the one unreadable "?" digit) and use that. */
 function luhnOK(id){ if(!/^\d{10}$/.test(id)) return false; let t=0; for(let i=0;i<10;i++){ let d=+id[i]; if(i%2===0){ d*=2; if(d>9) d-=9; } t+=d; } return t%10===0; }
+/* the student number from the bubble darkness of every column:
+   a number on the school list (or the teacher's own list) that fits the marks wins, even if one or two columns were read wrong;
+   otherwise the ten-digit check digit picks between the likely readings of the unclear columns.
+   unsure = the number should be checked by the teacher before it is saved */
+function idResolve(raw, S){
+  const n=S.length, top=S.map(sc=>Math.max(...sc));
+  const cost=id=>{ let c=0; for(let i=0;i<n;i++){ const d=+id[i]; c+= top[i]-(S[i][d]||0); } return c; };
+  const shaky=S.map((sc,i)=>{ const o=[...sc].sort((a,b)=>b-a); return raw[i]==="?" || o[0]<0.42 || o[1]>o[0]*0.6; });
+  const out=(id,cands,unsure,note)=>({id,cands:cands||[],unsure:!!unsure,note:note||""});
+  const known=new Set([...Object.keys(Store.roster||{}), ...Object.keys(School.list||{})].filter(k=>k.length===n));
+  if(known.has(raw) && !shaky.some(Boolean)) return out(raw);
+  if(!shaky.some(Boolean) && (n!==10 || luhnOK(raw))) return out(raw);   // clear and valid: a student who is not on the list yet
+  if(known.size){
+    const r=[]; for(const k of known){ const c=cost(k); if(c<=1.6) r.push([c,k]); } r.sort((a,b)=>a[0]-b[0]);
+    if(r.length){ const [c1,k1]=r[0], c2=r[1]?r[1][0]:9;
+      if(c1<=0.75 && c2-c1>=0.4) return out(k1, r.slice(0,3).map(x=>x[1]), c1>0.5, k1!==raw?"عدّلته على أقرب رقم في القائمة":"");
+      return out(k1, r.slice(0,4).map(x=>x[1]), true, "أكثر من رقم محتمل في القائمة"); }
+  }
+  // not on any list: use the check digit of a 10-digit national number to settle the unclear columns
+  if(n===10){
+    const alt=S.map((sc,i)=>{ const o=sc.map((v,d)=>[v,d]).sort((a,b)=>b[0]-a[0]); return shaky[i]? o.filter(x=>x[0]>=Math.max(0.15,o[0][0]*0.35)).slice(0,3).map(x=>x[1]) : [o[0][1]]; });
+    let combos=[""]; for(const a of alt){ const nx=[]; for(const c of combos) for(const d of a) nx.push(c+d); combos=nx; if(combos.length>3000) break; }
+    if(combos.length<=3000){ const ok=combos.filter(luhnOK).map(k=>[cost(k),k]).sort((a,b)=>a[0]-b[0]);
+      if(ok.length){ const [c1,k1]=ok[0], c2=ok[1]?ok[1][0]:9;
+        if(!shaky.some(Boolean)) return out(k1);
+        if(c2-c1>=0.4) return out(k1, ok.slice(0,3).map(x=>x[1]), c1>0.5 || shaky.filter(Boolean).length>1, k1!==raw?"عدّلته برقم التحقق":"");
+        return out(k1, ok.slice(0,4).map(x=>x[1]), true, "أكثر من رقم محتمل"); } }
+  }
+  return out(raw, [], shaky.some(Boolean));
+}
 function fixId(id){
   id=String(id||""); if(id.length!==10 || Store.roster[id] || School.list[id] || !School.count()) return id;
   const q=(id.match(/\?/g)||[]).length; if(q>1) return id;
@@ -246,7 +277,7 @@ function withTimeout(p, ms){ return Promise.race([p, new Promise((_,rej)=>setTim
 
 /* ====================== exam model ====================== */
 function newExam(o){
-  const ex = {id:uid(), lowMarks:true, name:o.name||"اختبار جديد", subject:o.subject||"", lang:o.lang==="en"?"en":"ar", nq:o.nq||20, nopt:o.nopt||3, nforms:o.nforms||1, idDigits:o.idDigits||10, tf:o.tf||[], keys:[], results:[], created:Date.now()};
+  const ex = {id:uid(), lowMarks:true, sv:2, name:o.name||"اختبار جديد", subject:o.subject||"", lang:o.lang==="en"?"en":"ar", nq:o.nq||20, nopt:o.nopt||3, nforms:o.nforms||1, idDigits:o.idDigits||10, tf:o.tf||[], keys:[], results:[], created:Date.now()};
   fixKeys(ex); return ex;
 }
 function fixKeys(ex){
@@ -277,20 +308,26 @@ const SHEET = {W:210, H:297, fid:[[14,14],[196,14],[196,283],[14,283]], fidSize:
 /* the two bottom squares sit at y=283 on older sheets; "lowMarks" sheets have them at y=250, inside every printer's printable area
    (also used to rescue sheets whose bottom edge was cut off: the two squares are printed again, higher, onto the answered sheets) */
 const LOW_Y=250;
-function geo(ex){ const y=ex&&ex.lowMarks?LOW_Y:283;
+function geo(ex){ const y=ex&&ex.lowMarks?LOW_Y:283, my=Math.round((14+y)/2);
   return {fid:[[14,14],[196,14],[196,y],[14,y]], fidSize:SHEET.fidSize, orient:SHEET.orient, orientSize:SHEET.orientSize,
-    white:[[14,32],[196,32],[196,y-18],[14,y-18]], low:y}; }
-function layout(ex){
-  const L = {id:[], form:[], q:[]}, en=isEn(ex);
+    white:[[14,32],[196,32],[196,y-18],[14,y-18]], low:y,
+    mid:[[14,my],[196,my]], midSize:4.5, midY:my}; }
+/* sheet version 2 (exams made from 4 Dec 2026): two small squares halfway down both edges, so a sheet that is not flat
+   can be straightened, and more room between the ID rows. Older sheets (version 1) are still read: the reader looks
+   for the middle squares on every photo and uses the layout of the sheet it actually sees. */
+function sheetVer(ex){ return ex&&ex.sv===2?2:1; }
+function layout(ex, ver){
+  ver=ver||sheetVer(ex); const idPitch=ver===2?6.2:5.4, qTop=ver===2?128:124;
+  const L = {id:[], form:[], q:[], ver}, en=isEn(ex);
   const n=ex.idDigits, x0 = en ? 210-(55+(n-1)*3.6) : 55-(n-1)*3.6;
-  for(let c=0;c<n;c++){ const col=[]; for(let d=0;d<10;d++) col.push({x:x0+c*7.2, y:58+d*5.4, r:2.2}); L.id.push(col); }
+  for(let c=0;c<n;c++){ const col=[]; for(let d=0;d<10;d++) col.push({x:x0+c*7.2, y:58+d*idPitch, r:2.2}); L.id.push(col); }
   for(let f=0;f<ex.nforms;f++){ const b = ex.nforms<=4 ? {x:176-f*12, y:62, r:3.3} : {x:178-(f%3)*16, y:f<3?56:67, r:3.3}; if(en) b.x=210-b.x; L.form.push(b); }
   const cols = ex.nq>20?2:1, per = Math.ceil(ex.nq/cols);
   const sp = Math.min(7.4, per>1 ? 140/(per-1) : 7.4);
   for(let i=0;i<ex.nq;i++){
     const c=Math.floor(i/per), r=i%per;
     const numX = en ? (cols===1 ? 60 : (c===0?24:116)) : (cols===1 ? 150 : (c===0?186:94));
-    const y=124+r*sp; const opts=[];
+    const y=qTop+r*sp; const opts=[];
     for(let o=0;o<nOf(ex,i);o++) opts.push({x: en ? numX+12+o*11 : numX-12-o*11, y, r:3.2});
     L.q.push({numX, y, opts});
   }
@@ -309,6 +346,7 @@ async function renderSheet(ex, pxPerMm=11.811, marksOnly=false){
   if(marksOnly){ GE.fid.slice(2).forEach(([x,y])=>{ const s=GE.fidSize; g.fillRect((x-s/2)*k,(y-s/2)*k,s*k,s*k); }); return cv; }
   for(const [x,y] of GE.fid){ const s=GE.fidSize; g.fillRect((x-s/2)*k,(y-s/2)*k,s*k,s*k); }
   { const [x,y]=GE.orient, s=GE.orientSize; g.fillRect((x-s/2)*k,(y-s/2)*k,s*k,s*k); }
+  if(sheetVer(ex)===2) for(const [x,y] of GE.mid){ const s=GE.midSize; g.fillRect((x-s/2)*k,(y-s/2)*k,s*k,s*k); }
   g.direction="rtl"; g.textAlign="center"; g.textBaseline="middle";
   const logo=await loadLogo(); if(logo){ const lh=12, lw=lh*logo.width/logo.height; g.drawImage(logo,(186-lw)*k,8.5*k,lw*k,lh*k); }
   const hx=(logo?186-12*400/304-2:184)*k;
@@ -332,7 +370,7 @@ async function renderSheet(ex, pxPerMm=11.811, marksOnly=false){
   const L=layout(ex);
   // ID block
   const idL=L.id[0][0].x-5, idR=L.id[L.id.length-1][0].x+5;
-  g.strokeStyle="#9aa"; g.lineWidth=0.3*k; roundRect(g,(idL)*k,38*k,(idR-idL)*k,76*k,2*k); g.stroke();
+  g.strokeStyle="#9aa"; g.lineWidth=0.3*k; roundRect(g,(idL)*k,38*k,(idR-idL)*k,(L.ver===2?82:76)*k,2*k); g.stroke();
   g.textAlign="center"; g.font=F(700,3.4); g.fillStyle="#000"; g.fillText(en?"Student ID (bubble each digit)":"رقم الطالب (ظلّل الرقم)", ((idL+idR)/2)*k, 42*k);
   g.lineWidth=0.25*k; g.strokeStyle="#777";
   L.id.forEach(col=>{ g.strokeRect((col[0].x-2.8)*k,46*k,5.6*k,6*k); col.forEach((b,d)=>bubble(g,k,b,String(d),2.3,"#8a9190",0.72)); });
@@ -353,7 +391,7 @@ async function renderSheet(ex, pxPerMm=11.811, marksOnly=false){
   if(tfCount(ex)) ins.push(en?"• True/False questions: T = True, F = False.":"• أسئلة الصح والخطأ: ص = صح، خ = خطأ.");
   ins.forEach((t,i)=>g.fillText(t,mx(190)*k,(ex.nforms>1?82:48)*k+i*6*k));
   // questions
-  g.strokeStyle="#ccd"; g.lineWidth=0.25*k; g.beginPath(); g.moveTo(20*k,116*k); g.lineTo(190*k,116*k); g.stroke();
+  g.strokeStyle="#ccd"; g.lineWidth=0.25*k; g.beginPath(); g.moveTo(20*k,(L.ver===2?122:116)*k); g.lineTo(190*k,(L.ver===2?122:116)*k); g.stroke();
   L.q.forEach((q,i)=>{
     if(i%2===0){ g.fillStyle="#f2f4f3"; const xs=[q.opts[q.opts.length-1].x, q.numX], x1=Math.min(...xs)-5, x2=Math.max(...xs)+5; g.fillRect(x1*k,(q.y-3.6)*k,(x2-x1)*k,7.2*k); }
     g.fillStyle="#000"; g.font=F(700,3.6); g.textAlign="center"; g.fillText(String(i+1), q.numX*k, q.y*k);
@@ -438,7 +476,7 @@ const OMR = {
     const G=this.toGray(img, maxSide||1600); const cands=this.findCorners(G), GE=geo(ex);
     // each candidate quad: try 4 rotations, keep the one whose orientation mark is dark,
     // and accept the quad only if that mark is clearly darker than the paper (a real single sheet)
-    let H=null;
+    let H=null, fidN=0;
     for(const P of cands){
       let bestH=null, bestO=1e9;
       for(let r=0;r<4;r++){
@@ -453,14 +491,27 @@ const OMR = {
       // the orientation mark must be its own small square blob exactly where this quad predicts it
       const [ox,oy]=applyH(bestH,GE.orient[0],GE.orient[1]), fn=P.reduce((t,q)=>t+q.n,0)/4, fs=Math.sqrt(fn);
       const om=this._blobs.find(q=>Math.hypot(q.cx-ox,q.cy-oy)<fs*0.45 && q.n>fn*0.1 && q.n<fn*0.5);
-      if(om && w-bestO > 0.6*(w-kk) && Math.min(...side) > kk+0.55*(w-kk)){ H=bestH; break; }
+      if(om && w-bestO > 0.6*(w-kk) && Math.min(...side) > kk+0.55*(w-kk)){ H=bestH; fidN=fn; break; }
     }
     if(!H) return {ok:false, reason:"corners", G};
     const W=GE.white.map(([x,y])=>this.mean(G,H,x,y,3));
     const B=GE.fid.map(([x,y])=>this.mean(G,H,x,y,2.5));
     const interp=(arr,x,y)=>{ const u=(x-14)/182, v=(y-14)/(GE.low-14); return (1-u)*(1-v)*arr[0]+u*(1-v)*arr[1]+u*v*arr[2]+(1-u)*v*arr[3]; };
     const fill=b=>{ const m=this.mean(G,H,b.x,b.y,b.r*0.62); const w=interp(W,b.x,b.y), k=interp(B,b.x,b.y); return Math.max(0,Math.min(1,(w-m)/Math.max(20,w-k))); };
-    const L=layout(ex);
+    // which sheet is this? version 2 has a small square halfway down each side edge
+    let ver=1, mids=null;
+    { const fs=Math.sqrt(fidN);
+      const found=GE.mid.map(([x,y])=>{ const [px,py]=applyH(H,x,y); let best=null, bd=fs*1.3;
+        for(const q of this._blobs){ if(q.n<fidN*0.12 || q.n>fidN*0.5 || q.fill<0.55) continue; const d=Math.hypot(q.cx-px,q.cy-py); if(d<bd){ bd=d; best=q; } }
+        return best; });
+      if(found.some(Boolean)) ver=2;
+      if(found.every(Boolean)) mids=found; }
+    const L=layout(ex, ver);
+    // with both middle squares: the top half and the bottom half of the sheet each get their own mapping (bent paper)
+    if(mids){ const img=GE.fid.map(([x,y])=>applyH(H,x,y)), MY=GE.midY, mL=[mids[0].cx,mids[0].cy], mR=[mids[1].cx,mids[1].cy];
+      const Ht=homography([[14,14],[196,14],[196,MY],[14,MY]],[img[0],img[1],mR,mL]), Hb=homography([[14,MY],[196,MY],[196,GE.low],[14,GE.low]],[mL,mR,img[2],img[3]]), Hi=homography(img,GE.fid);
+      const adj=b=>{ const [u,v]=applyH(b.y<MY?Ht:Hb,b.x,b.y), [x,y]=applyH(Hi,u,v); b.x=x; b.y=y; };
+      L.id.forEach(col=>col.forEach(adj)); L.form.forEach(adj); L.q.forEach(q=>q.opts.forEach(adj)); }
     /* paper that is not flat (curled, bent, held in the hand) moves the bubbles a millimetre or two away from where the
        four squares predict them. The ID bubbles sit only 5.4 mm apart, so that is enough to read the digit above or below.
        So every ID column, every question row and the form row is nudged on its own (up to ±2.4 mm) to where its mark is darkest. */
@@ -485,11 +536,13 @@ const OMR = {
       if(t>=0.26 && t-s2>=0.18) return ti; return -1; };
     const answers=L.q.map(q=>pick(q.opts.map(fill)));
     const qScores=L.q.map(q=>q.opts.map(fill));
-    const idDigits=L.id.map(col=>{ const p=pick(col.map(fill)); return p>=0?String(p):"?"; });
+    const idScores=L.id.map(col=>col.map(fill));
+    const idDigits=idScores.map(sc=>{ const p=pick(sc); return p>=0?String(p):"?"; });
     const form = ex.nforms>1 ? pick(L.form.map(fill)) : 0;
     const unclear=answers.filter(a=>a<0).length, idBad=idDigits.filter(d=>d==="?").length;
     if(unclear>=Math.max(3,ex.nq*0.6) && idBad>=Math.ceil(ex.idDigits/2)) return {ok:false, reason:"unclear", G};
-    return {ok:true, answers, qScores, id:idDigits.join(""), form, H, G, L};
+    const idr=idResolve(idDigits.join(""), idScores);
+    return {ok:true, answers, qScores, id:idr.id, idRaw:idDigits.join(""), idCands:idr.cands, idUnsure:idr.unsure, idNote:idr.note, form, H, G, L};
   },
   mean(G,H,x,y,rad){
     let s=0,n=0; const st=rad/3;
@@ -725,6 +778,8 @@ function reviewHTML(){
    <div class="row"><label class="f">رقم الطالب<input type="text" id="rId" class="ltr" inputmode="numeric" value="${esc(R.id)}"></label>
    ${ex.nforms>1?`<label class="f">النموذج<select id="rForm">${[...Array(ex.nforms).keys()].map(f=>`<option value="${f}" ${R.form===f?"selected":""}>${FORM_LET[f]}</option>`).join("")}</select></label>`:""}</div>
    <p class="small" style="margin:6px 0">${name?"الطالب: <b>"+esc(name)+"</b>":(R.id.includes("?")?'<span style="color:var(--warn)">بعض خانات الرقم غير واضحة، صحّحها يدويًا.</span>':'<span class="muted">الرقم غير موجود في قائمة الطلاب.</span>')}
+   ${R.idUnsure?`<br><span style="color:var(--warn)">تأكد من رقم الطالب: ${esc(R.idNote||"بعض خانات الرقم ما كانت واضحة")}.</span>`:(R.idNote?`<br><span class="muted">${esc(R.idNote)}.</span>`:"")}
+   ${(R.idCands||[]).filter(c=>c!==R.id).length?`<span class="idc"><span class="small muted">أرقام محتملة:</span> ${(R.idCands||[]).map(c=>`<button class="btn ghost small ${c===R.id?"on":""}" data-idc="${esc(c)}"><span class="ltr">${esc(c)}</span>${sName(c)?" — "+esc(sName(c)):""}</button>`).join(" ")}</span>`:""}
    ${R.formBad?'<br><span style="color:var(--warn)">رمز النموذج غير واضح، اختره يدويًا.</span>':""}
    ${exists?'<br><span style="color:var(--warn)">هذا الرقم مصحح من قبل، الحفظ يستبدل النتيجة القديمة.</span>':""}</p>
    <p class="small muted">اضغط على أي سؤال لتغيير الإجابة المقروءة.</p>
@@ -762,7 +817,7 @@ async function viewSheet(ex, sid){
   if(!blob) return;
   const img=await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=URL.createObjectURL(blob); }); if(!img) return;
   const c=$("#svC"); if(!c) return; c.width=img.width; c.height=img.height; const g=c.getContext("2d"); g.drawImage(img,0,0); URL.revokeObjectURL(img.src);
-  const k=img.width/210, L2=layout(ex), key=ex.keys[r.form]||[]; g.lineWidth=Math.max(2,k*0.55);
+  const k=img.width/210, L2=layout(ex, r.sv||1), key=ex.keys[r.form]||[]; g.lineWidth=Math.max(2,k*0.55);
   const ring=(b,col,dash)=>{ g.strokeStyle=col; g.setLineDash(dash?[k,k*0.8]:[]); g.beginPath(); g.arc(b.x*k,b.y*k,b.r*k*1.35,0,7); g.stroke(); g.setLineDash([]); };
   L2.q.forEach((q,qi)=>{ const a=r.ans[qi], kk=key[qi]; if(a>=0) ring(q.opts[a], a===kk?"#16a34a":"#dc2626"); if(kk>=0 && a!==kk) ring(q.opts[kk],"#16a34a",true); });
 }
@@ -924,13 +979,14 @@ function bind(){
   on("#manual","click",()=>{ const ex=UI.exam; UI.review={answers:Array(ex.nq).fill(-1), id:"", form:0, flags:0}; render(); });
   if(UI.review && UI.review.canvas && $("#ovl")) drawOverlay();
   on("#rId","input",e=>{ UI.review.id=toLatinDigits(e.target.value.trim()); });
-  on("#rId","change",()=>render());
+  on("#rId","change",()=>{ UI.review.idUnsure=false; UI.review.idNote=""; render(); });
+  document.querySelectorAll("[data-idc]").forEach(b=>b.onclick=()=>{ const R=UI.review; R.id=b.dataset.idc; R.idUnsure=false; R.idNote=""; render(); });
   on("#rForm","change",e=>{ UI.review.form=+e.target.value; UI.review.formBad=false; render(); });
   document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.a, R=UI.review, n=nOf(UI.exam,i); let a=R.answers[i]; a = a<0?0:(a+1>=n?-1:a+1); R.answers[i]=a; render(); });
   on("#saveRes","click",()=>{
     const ex=UI.exam, R=UI.review;
     if(!R.id || R.id.includes("?")){ toast("اكتب رقم الطالب كاملًا قبل الحفظ."); return; }
-    const rec={sid:R.id, form:R.form, ans:R.answers.map(a=>a<0?-1:a), score:scoreOf(ex,R.form,R.answers), at:Date.now()};
+    const rec={sid:R.id, form:R.form, ans:R.answers.map(a=>a<0?-1:a), score:scoreOf(ex,R.form,R.answers), at:Date.now()}; if(R.L&&R.L.ver===2) rec.sv=2;
     const isNew=!ex.results.some(r=>r.sid===R.id);
     ex.results=ex.results.filter(r=>r.sid!==R.id); ex.results.push(rec); Store.saveExam(ex); Pics.save(ex,R.id,R.canvas,R.H);
     if(isNew) Stats.send("sheet");
@@ -968,7 +1024,7 @@ async function nextInQueue(){
     const img=await fileToImage(file); const res=OMR.read(img, ex);
     if(!res.ok){ toast(res.reason==="unclear"?"الصورة ما انقرت صح: تأكد إن الورقة كاملة في الصورة والمربعات السوداء الأربعة ظاهرة، وصوّرها من فوق.":"ما قدرت ألقى المربعات السوداء الأربعة. صوّر الورقة كاملة (المربعات الأربعة داخل الصورة) بإضاءة أوضح."); nextInQueue(); return; }
     const flags=res.answers.filter(a=>a<0).length;
-    UI.review={answers:res.answers, id:fixId(res.id), form:res.form<0?0:res.form, formBad:res.form<0, flags, canvas:res.G.canvas, H:res.H, L:res.L};
+    UI.review={answers:res.answers, id:res.id, idCands:res.idCands, idUnsure:res.idUnsure, idNote:res.idNote, form:res.form<0?0:res.form, formBad:res.form<0, flags, canvas:res.G.canvas, H:res.H, L:res.L};
   }catch(e){ toast("تعذّرت قراءة الصورة."); nextInQueue(); return; }
   render();
 }
@@ -1443,7 +1499,7 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
 const Share = {
   pack(ex){
     const k=ex.keys.slice(0,ex.nforms).map(a=>a.map(v=>v<0?"-":String(v)).join(""));
-    const o={v:1,lm:ex.lowMarks?1:0,id:ex.id,n:ex.name,s:ex.subject||"",l:ex.lang||"ar",q:ex.nq,o:ex.nopt,f:ex.nforms,d:ex.idDigits,k,pm:ex.ptsMode,ps:ex.ptsSame};
+    const o={v:1,sv:ex.sv===2?2:undefined,lm:ex.lowMarks?1:0,id:ex.id,n:ex.name,s:ex.subject||"",l:ex.lang||"ar",q:ex.nq,o:ex.nopt,f:ex.nforms,d:ex.idDigits,k,pm:ex.ptsMode,ps:ex.ptsSame};
     if(ex.ptsMode==="each") o.pq=ex.qpts;
     if(tfCount(ex)) o.t=ex.tf.map(t=>t?1:0).join("");
     const b=new TextEncoder().encode(JSON.stringify(o)); let bin=""; b.forEach(c=>bin+=String.fromCharCode(c));
@@ -1452,7 +1508,7 @@ const Share = {
   unpack(str){
     const b=atob(str.replace(/-/g,"+").replace(/_/g,"/")); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
     const o=JSON.parse(new TextDecoder().decode(u)); if(o.v!==1) throw 0;
-    const ex={id:o.id,lowMarks:!!o.lm,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),tf:[...(o.t||"")].map(c=>c==="1"),
+    const ex={id:o.id,lowMarks:!!o.lm,sv:o.sv===2?2:undefined,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),tf:[...(o.t||"")].map(c=>c==="1"),
       keys:o.k.map(r=>[...r].map(c=>c==="-"?-1:+c))};
     fixKeys(ex); return ex;
   },
@@ -1474,7 +1530,7 @@ const Share = {
     history.replaceState(null,"",location.pathname);
     let ex; try{ ex=this.unpack(m[1]); }catch(e){ toast("الرابط غير صالح أو ناقص."); return false; }
     const old=Store.exams.find(e=>e.id===ex.id);
-    if(old){ Object.assign(old,{lowMarks:ex.lowMarks,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,tf:ex.tf,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
+    if(old){ Object.assign(old,{lowMarks:ex.lowMarks,sv:ex.sv,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,tf:ex.tf,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
       fixKeys(old); rescore(old); ex=old; toast("تم تحديث الاختبار من الرابط"); }
     else { Store.exams.push(ex); toast("تمت إضافة الاختبار «"+ex.name+"»"); }
     Store.saveExam(ex); UI.exam=ex; UI.view="exam"; UI.tab="scan"; UI.form=0; UI.anForm=ex.nforms>1?-1:0;
@@ -1604,16 +1660,20 @@ const Live = {
       else if(this.lostFrames===12 && !this.hold) this.status("بعّد الجوال شوي: لازم الورقة كاملة والمربعات السوداء الأربعة داخل الإطار");
       this.loop(); return;
     }
-    this.lostFrames=0; res.id=fixId(res.id);
+    this.lostFrames=0;
     const sig=res.id+"|"+res.form+"|"+res.answers.join(",");
     // same sheet still in front of the camera after it was saved: wait until it is removed
     if(this.hold && this.hold===res.id){ this.loop(); return; }
     if(this.last!==sig){ this.last=sig; this.status("ثبّت الجوال…"); this.loop(); return; }   // need two identical reads in a row
+    // the sheet is steady: read the camera frame again at full size (the quick checks above run on a smaller copy) and use that reading
+    const snap=document.createElement("canvas"); snap.width=v.videoWidth; snap.height=v.videoHeight; snap.getContext("2d").drawImage(v,0,0);
+    let full=null; try{ full=OMR.read(snap, ex, 2400); }catch(e){ full=null; }
+    if(full && full.ok) res=full;
     const flags=res.answers.filter(a=>a<0).length, idBad=res.id.includes("?"), formBad=ex.nforms>1&&res.form<0;
-    if(!idBad && !formBad && flags===0){
+    if(!idBad && !formBad && flags===0 && !res.idUnsure){
       const form=res.form<0?0:res.form, sc=scoreOf(ex,form,res.answers);
       ex.results=ex.results.filter(r=>r.sid!==res.id);
-      ex.results.push({sid:res.id, form, ans:res.answers.slice(), score:sc, at:Date.now()}); Store.saveExam(ex); Pics.save(ex,res.id,res.G.canvas,res.H);
+      ex.results.push({sid:res.id, form, ans:res.answers.slice(), score:sc, at:Date.now(), ...(res.L.ver===2?{sv:2}:{})}); Store.saveExam(ex); Pics.save(ex,res.id,res.G.canvas,res.H);
       this.saved++; this.hold=res.id; this.last=null; this.beep(); if(navigator.vibrate) navigator.vibrate(80);
       const nm=sName(res.id);
       this.showRes(`<span class="sc">${sc} / ${totalOf(ex)}</span>${esc(nm||res.id)}${ex.nforms>1?" • نموذج "+FORM_LET[form]:""}`, "ok");
@@ -1622,11 +1682,10 @@ const Live = {
       this.loop(); return;
     }
     // unclear read: open it for review with the frame, then come back to the camera
-    const snap=document.createElement("canvas"); snap.width=v.videoWidth; snap.height=v.videoHeight; snap.getContext("2d").drawImage(v,0,0);
-    const r2=OMR.read(snap, ex, 1600); const R=r2.ok?r2:res;
+    const R=full&&full.ok?full:res;
     this.stop(false);
     UI.fromLive=true; UI.queue=[];
-    UI.review={answers:R.answers, id:fixId(R.id), form:R.form<0?0:R.form, formBad:ex.nforms>1&&R.form<0, flags:R.answers.filter(a=>a<0).length, canvas:R.G.canvas, H:R.H, L:R.L};
+    UI.review={answers:R.answers, id:R.id, idCands:R.idCands, idUnsure:R.idUnsure, idNote:R.idNote, form:R.form<0?0:R.form, formBad:ex.nforms>1&&R.form<0, flags:R.answers.filter(a=>a<0).length, canvas:R.G.canvas, H:R.H, L:R.L};
     render(); toast("القراءة تحتاج مراجعة، صحّحها واحفظ وترجع الكاميرا");
   },
   beep(){ try{ if(!this.ac) return; const o=this.ac.createOscillator(), g=this.ac.createGain(); o.frequency.value=1250; g.gain.value=0.08; o.connect(g); g.connect(this.ac.destination); o.start(); o.stop(this.ac.currentTime+0.12); }catch(e){} }
