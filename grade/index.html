@@ -406,14 +406,19 @@ const OMR = {
         if(y>0&&m[q-w]&&!lab[q-w]){lab[q-w]=id;stack[sp++]=q-w;}
         if(y<h-1&&m[q+w]&&!lab[q+w]){lab[q+w]=id;stack[sp++]=q+w;} }
       const bw=maxx-minx+1, bh=maxy-miny+1;
-      out.push({n,cx:sx/n,cy:sy/n,bw,bh,fill:n/(bw*bh)});
+      out.push({id,n,cx:sx/n,cy:sy/n,bw,bh,minx,miny,maxx,maxy,fill:n/(bw*bh)});
     }
-    return out;
+    this._lab=lab; return out;
   },
   findCorners(G){
     const m=this.darkMask(G), all=this.blobs(m,G.w,G.h), N=G.w*G.h; this._blobs=all;
-    const c=all.filter(b=>b.n>=40 && b.bw>=6 && b.bh>=6 && b.n<N*0.02 && b.bw/b.bh>0.5 && b.bw/b.bh<2 && b.fill>0.72)
-      .sort((a,b)=>b.n-a.n).slice(0,14);
+    // a corner square: solid, square (a filled answer bubble is round), and whole (not cut by the photo's edge)
+    const W=G.w, H=G.h, lab=this._lab;
+    const reach=b=>{ let m=0; for(let y=b.miny;y<=b.maxy;y++) for(let x=b.minx;x<=b.maxx;x++) if(lab[y*W+x]===b.id){ const d=(x-b.cx)*(x-b.cx)+(y-b.cy)*(y-b.cy); if(d>m) m=d; } return Math.sqrt(m/b.n); };
+    const c=all.filter(b=>b.n>=40 && b.bw>=6 && b.bh>=6 && b.n<N*0.02 && b.bw/b.bh>0.5 && b.bw/b.bh<2 && b.fill>0.5
+        && b.minx>1 && b.miny>1 && b.maxx<W-2 && b.maxy<H-2)
+      .sort((a,b)=>b.n-a.n).slice(0,40).filter(b=>{ const r=reach(b); return r>0.625 && r<0.9; })   // square ≈0.71, disc ≈0.56
+      .slice(0,14);
     const cands=[];
     for(let a=0;a<c.length;a++)for(let b=a+1;b<c.length;b++)for(let d=b+1;d<c.length;d++)for(let e=d+1;e<c.length;e++){
       const q=[c[a],c[b],c[d],c[e]]; const ns=q.map(t=>t.n); if(Math.max(...ns)/Math.min(...ns)>3.2) continue;
@@ -463,6 +468,8 @@ const OMR = {
     const qScores=L.q.map(q=>q.opts.map(fill));
     const idDigits=L.id.map(col=>{ const p=pick(col.map(fill)); return p>=0?String(p):"?"; });
     const form = ex.nforms>1 ? pick(L.form.map(fill)) : 0;
+    const unclear=answers.filter(a=>a<0).length, idBad=idDigits.filter(d=>d==="?").length;
+    if(unclear>=Math.max(3,ex.nq*0.6) && idBad>=Math.ceil(ex.idDigits/2)) return {ok:false, reason:"unclear", G};
     return {ok:true, answers, qScores, id:idDigits.join(""), form, H, G, L};
   },
   mean(G,H,x,y,rad){
@@ -940,7 +947,7 @@ async function nextInQueue(){
   await new Promise(r=>setTimeout(r,30));
   try{
     const img=await fileToImage(file); const res=OMR.read(img, ex);
-    if(!res.ok){ toast("ما قدرت ألقى المربعات السوداء الأربعة. صوّر الورقة كاملة بإضاءة أوضح."); nextInQueue(); return; }
+    if(!res.ok){ toast(res.reason==="unclear"?"الصورة ما انقرت صح: تأكد إن الورقة كاملة في الصورة والمربعات السوداء الأربعة ظاهرة، وصوّرها من فوق.":"ما قدرت ألقى المربعات السوداء الأربعة. صوّر الورقة كاملة (المربعات الأربعة داخل الصورة) بإضاءة أوضح."); nextInQueue(); return; }
     const flags=res.answers.filter(a=>a<0).length;
     UI.review={answers:res.answers, id:fixId(res.id), form:res.form<0?0:res.form, formBad:res.form<0, flags, canvas:res.G.canvas, H:res.H, L:res.L};
   }catch(e){ toast("تعذّرت قراءة الصورة."); nextInQueue(); return; }
@@ -1575,6 +1582,7 @@ const Live = {
     if(!res||!res.ok){
       this.lostFrames++; this.last=null;
       if(this.lostFrames>=3 && this.hold){ this.hold=null; this.status("جاهز للورقة اللي بعدها"); }
+      else if(this.lostFrames===12 && !this.hold) this.status("بعّد الجوال شوي: لازم الورقة كاملة والمربعات السوداء الأربعة داخل الإطار");
       this.loop(); return;
     }
     this.lostFrames=0; res.id=fixId(res.id);
