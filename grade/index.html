@@ -461,6 +461,25 @@ const OMR = {
     const interp=(arr,x,y)=>{ const u=(x-14)/182, v=(y-14)/(GE.low-14); return (1-u)*(1-v)*arr[0]+u*(1-v)*arr[1]+u*v*arr[2]+(1-u)*v*arr[3]; };
     const fill=b=>{ const m=this.mean(G,H,b.x,b.y,b.r*0.62); const w=interp(W,b.x,b.y), k=interp(B,b.x,b.y); return Math.max(0,Math.min(1,(w-m)/Math.max(20,w-k))); };
     const L=layout(ex);
+    /* paper that is not flat (curled, bent, held in the hand) moves the bubbles a millimetre or two away from where the
+       four squares predict them. The ID bubbles sit only 5.4 mm apart, so that is enough to read the digit above or below.
+       So every ID column, every question row and the form row is nudged on its own (up to ±2.4 mm) to where its mark is darkest. */
+    const {gray,w:GW,h:GH}=G;
+    const fastFill=(b,J,ox,oy)=>{ const rad=b.r*0.62, st=rad/2.5; let s=0,n=0;
+      for(let dy=-rad;dy<=rad+1e-9;dy+=st) for(let dx=-rad;dx<=rad+1e-9;dx+=st){ if(dx*dx+dy*dy>rad*rad) continue;
+        const X=ox+dx, Y=oy+dy, u=Math.round(J[0]+J[2]*X+J[4]*Y), v=Math.round(J[1]+J[3]*X+J[5]*Y); if(u<0||v<0||u>=GW||v>=GH) continue; s+=gray[v*GW+u]; n++; }
+      const m=n?s/n:255, wv=interp(W,b.x,b.y), kv=interp(B,b.x,b.y); return Math.max(0,Math.min(1,(wv-m)/Math.max(20,wv-kv))); };
+    const jac=b=>{ const p=applyH(H,b.x,b.y), px=applyH(H,b.x+1,b.y), py=applyH(H,b.x,b.y+1); return [p[0],p[1],px[0]-p[0],px[1]-p[1],py[0]-p[0],py[1]-p[1]]; };
+    const settle=(group,maxX,maxY)=>{ const Js=group.map(jac); let best=null;
+      const tryAt=(ox,oy)=>{ if(Math.abs(ox)>maxX+1e-9||Math.abs(oy)>maxY+1e-9) return; let m=0; for(let i=0;i<group.length;i++){ const f=fastFill(group[i],Js[i],ox,oy); if(f>m) m=f; }
+        const v=m-0.03*Math.hypot(ox,oy); if(!best||v>best.v) best={v,ox,oy}; };
+      for(let oy=-maxY;oy<=maxY+1e-9;oy+=1.2) for(let ox=-maxX;ox<=maxX+1e-9;ox+=1.2) tryAt(ox,oy);      // coarse
+      const c0=best; for(let oy=-0.6;oy<=0.6+1e-9;oy+=0.3) for(let ox=-0.6;ox<=0.6+1e-9;ox+=0.3) tryAt(c0.ox+ox,c0.oy+oy);   // fine
+      if(best.ox||best.oy) group.forEach(b=>{ b.x+=best.ox; b.y+=best.oy; });
+      return group; };
+    L.id.forEach(col=>settle(col,1.8,2.4));
+    L.q.forEach(q=>settle(q.opts,2.4,2.4));
+    if(ex.nforms>1) settle(L.form,1.8,1.8);
     const pick=scores=>{ const idx=scores.map((s,i)=>[s,i]).sort((a,b)=>b[0]-a[0]); const [t,ti]=idx[0], s2=idx[1]?idx[1][0]:0;
       if(t>=0.42){ if(s2>=0.42 && s2>t*0.72) return -2; return ti; }
       if(t>=0.26 && t-s2>=0.18) return ti; return -1; };
