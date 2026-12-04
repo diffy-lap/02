@@ -90,10 +90,18 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .hist{display:flex;flex-direction:column;gap:6px}
 .hist button{display:flex;justify-content:space-between;gap:10px;text-align:start;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;cursor:pointer}
 .hist button span{color:var(--muted);font-size:12px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.pcard{border:1.5px dashed var(--line);border-radius:12px;padding:12px;background:var(--surface);position:relative}
+.pcard h5{margin:0 0 6px;font-size:15px;color:var(--accent)}
+.pcard p{margin:0;white-space:pre-line;font-size:14px}
+.pcard .cp{position:absolute;top:8px;left:10px;font-size:11px;color:var(--muted)}
+.pcard.big{display:flex;align-items:center;justify-content:center;min-height:110px}
+.pcard.big h5{font-size:56px;margin:0}
+#cardsPrint{display:none}
 .printhead{display:none}
 @media print{
   @page{size:A4;margin:14mm}
-  body{background:#fff;color:#000;font-size:12.5px}
+  html,body{background:#fff!important;color:#000;font-size:12.5px}
   .brand,.noprint,.acts,#form,#stCard,#histCard,h1,.lead{display:none!important}
   .wrap{padding:0;max-width:none}
   .card{border:none;padding:0;margin:0}
@@ -101,6 +109,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
   .printhead img{height:40px}
   .steps li::before{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .badge,.tip,.ex{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cardsSec{display:none}
+  body.pc .wrap{display:none}
+  body.pc #cardsPrint{display:grid;grid-template-columns:1fr 1fr}
+  #cardsPrint .pcard{border:1px dashed #888;border-radius:0;padding:6mm;min-height:66mm;break-inside:avoid;background:#fff}
+  #cardsPrint .pcard h5{color:#07277A;font-size:15px}
+  #cardsPrint .pcard p{font-size:13.5px;line-height:1.9}
+  #cardsPrint .pcard .cp{display:none}
+  #cardsPrint .pcard.big h5{font-size:120px}
 }
 </style>
 </head>
@@ -144,6 +160,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
   </section>
 </div>
 
+<div id="cardsPrint"></div>
 <script src="strategies.js"></script>
 <script>
 /* رابط خادم الذكاء الاصطناعي (Apps Script). إن كان فارغًا يبقى زر التخصيص معطلًا */
@@ -195,7 +212,8 @@ function libraryPlan(s, d){
   const mins=minutesOf(s.steps, d.minutes);
   return { source:"lib", strategy:s.name, overview:s.brief, materials:s.materials, preparation:[],
     steps:s.steps.map((st,i)=>({ name:st.t, minutes:mins[i], text:fill(st.d,d) })),
-    roles:{teacher:s.teacher, students:s.students}, assessment:{method:s.assess, items:[]}, tips:[s.tip] };
+    roles:{teacher:s.teacher, students:s.students}, assessment:{method:s.assess, items:[]}, tips:[s.tip],
+    cards:(s.cards||[]).map(c=>({title:fill(c.t,d), body:fill(c.b,d), copies:c.n||1})) };
 }
 
 /* ---------- عرض الخطة ---------- */
@@ -233,19 +251,33 @@ function renderPlan(p, d){
     <h3>التقويم</h3><p>${esc(p.assessment&&p.assessment.method||"")}</p>${p.assessment&&p.assessment.items&&p.assessment.items.length?`<ul>${li(p.assessment.items)}</ul>`:""}
     ${p.exit_ticket?`<div class="box" style="margin-top:8px"><h4>بطاقة الخروج</h4><p style="margin:0;white-space:pre-line">${esc(p.exit_ticket)}</p></div>`:""}
     ${p.tips&&p.tips.length?`<div class="box tip" style="margin-top:12px"><h4>نصائح للتطبيق</h4><ul>${li(p.tips)}</ul></div>`:""}
+    ${p.cards&&p.cards.length?`<div class="cardsSec"><h3>بطاقات للطباعة</h3>
+      <p class="small muted">${p.source==="ai"?"بطاقات جاهزة بمحتوى درسك.":"قوالب عامة تُطبع ويكتب فيها الطلاب. التخصيص بالذكاء الاصطناعي يملؤها بمحتوى درسك."} تُطبع بطاقتان في كل صف، وتُقص على الخط المنقط.</p>
+      <div class="cards">${p.cards.map(c=>`<div class="pcard ${String(c.title).length<=2&&!c.body?"big":""}">${(c.copies||1)>1?`<span class="cp">× ${c.copies}</span>`:""}<h5>${esc(c.title)}</h5>${c.body?`<p>${esc(c.body)}</p>`:""}</div>`).join("")}</div></div>`:""}
     <div class="acts">
       ${ai}
-      <button class="btn" id="printBtn">طباعة / حفظ PDF</button>
+      <button class="btn" id="printBtn">طباعة الخطة / PDF</button>
+      ${p.cards&&p.cards.length?`<button class="btn" id="cardsBtn">طباعة البطاقات</button>`:""}
       <button class="btn" id="copyBtn">نسخ النص</button>
     </div>
     ${p.source==="lib"&&AI_API?`<p class="ainote">الخطوات أعلاه عامة. التخصيص يكتب أسئلة وأمثلة ومهامًا فعلية من درسك، ويستغرق نحو نصف دقيقة.</p>`:""}
     <p class="err" id="aiErr" role="alert"></p>`;
   $("#plan").hidden=false;
-  $("#printBtn").onclick=()=>window.print();
+  $("#printBtn").onclick=()=>{ document.body.classList.remove("pc"); window.print(); };
   $("#copyBtn").onclick=copyText;
+  if($("#cardsBtn")) $("#cardsBtn").onclick=printCards;
   if($("#aiGo")) $("#aiGo").onclick=customize;
 }
 
+function printCards(){
+  const {p}=current, all=[];
+  (p.cards||[]).forEach(c=>{ const n=Math.max(1,Math.min(30,+c.copies||1)); for(let i=0;i<n;i++) all.push(c); });
+  while(all.length%2) all.push({title:"",body:""});
+  $("#cardsPrint").innerHTML=all.map(c=>`<div class="pcard ${String(c.title).length<=2&&!c.body?"big":""}">${c.title?`<h5>${esc(c.title)}</h5>`:""}${c.body?`<p>${esc(c.body)}</p>`:""}</div>`).join("");
+  document.body.classList.add("pc");
+  const done=()=>{ document.body.classList.remove("pc"); window.removeEventListener("afterprint",done); };
+  window.addEventListener("afterprint",done); window.print();
+}
 function planText(){
   const {p,d}=current; const L=[];
   L.push(`الدرس: ${d.lesson}`); if(d.subject||d.grade) L.push(`${d.subject} — ${d.grade}`);
@@ -294,14 +326,15 @@ async function customize(){
   const b=$("#aiGo"); b.disabled=true; b.innerHTML=`<span class="spin"></span> جارٍ كتابة الخطة…`; $("#aiErr").textContent="";
   try{
     const r=await fetch(AI_API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
-      body:JSON.stringify({code, device:device(), ...v.d, strategy:v.s.name, strategyBrief:v.s.brief+" خطواتها المعتادة: "+v.s.steps.map(x=>x.t).join("، ")})});
+      body:JSON.stringify({code, device:device(), ...v.d, strategy:v.s.name, strategyBrief:v.s.brief+" خطواتها المعتادة: "+v.s.steps.map(x=>x.t).join("، ")+(v.s.cards&&v.s.cards.length?" البطاقات المعتادة لها: "+v.s.cards.map(c=>c.t.replace(/\{L\}/g,"الدرس")).join("، "):"")})});
     const j=await r.json();
     if(!j.ok){ if(j.error==="code") localStorage.removeItem("waed-lesson-code"); throw new Error(ERR[j.error]||"حدث خطأ، حاول مرة أخرى."); }
     try{ localStorage.setItem("waed-lesson-code",code); }catch(e){}
     const P=j.plan||{};
     const plan={ source:"ai", strategy:v.s.name, overview:P.overview, preparation:P.preparation, materials:P.materials,
       steps:(P.steps||[]).map(s=>({name:s.name, minutes:+s.minutes||0, teacher:s.teacher, students:s.students, example:s.example})),
-      questions:P.questions, differentiation:P.differentiation, assessment:P.assessment||{}, exit_ticket:P.exit_ticket, tips:P.tips };
+      questions:P.questions, differentiation:P.differentiation, assessment:P.assessment||{}, exit_ticket:P.exit_ticket, tips:P.tips,
+      cards:(P.cards||[]).map(c=>({title:c.title, body:c.body, copies:+c.copies||1})) };
     renderPlan(plan, v.d); saveHist(plan, v.d);
     $("#plan").scrollIntoView({behavior:"smooth",block:"start"});
   }catch(e){
