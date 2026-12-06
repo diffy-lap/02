@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بطاقة التقييم الذاتي الفني — واعد</title>
+<meta name="description" content="بطاقة التقييم الذاتي الفني للمعلم المبنية على الشواهد، مع مطابقة الإدارة واعتمادها.">
+<link rel="icon" href="../waed/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F6FB; --surface:#fff; --ink:#18231f; --muted:#5f6d68; --line:#E3E7F0;
+  --accent:#07277A; --accent-soft:#e8ebfa; --band:#1f6fbf;
+  --good:#1f8a4c; --good-soft:#e3f5ea; --bad:#c2410c; --bad-soft:#fdece4; --warn:#b7791f; --warn-soft:#fbf1df;
+  --font:"IBM Plex Sans Arabic",Tahoma,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0B1222; --surface:#131C31; --ink:#e6eeeb; --muted:#9aaba5; --line:#26314A;
+  --accent:#8f9bff; --accent-soft:#1B2640; --band:#5aa6ef;
+  --good:#4ade80; --good-soft:#12301f; --bad:#fb923c; --bad-soft:#3a2216; --warn:#fbbf24; --warn-soft:#33291a; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.6}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+.brand{background:#07277A;color:#fff}
+.brand .in{max-width:980px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.brand img{height:34px;width:auto;background:#fff;border-radius:6px;padding:2px 4px}
+.brand .nm b{display:block;font-size:16px}.brand .nm span{font-size:12px;opacity:.85}
+.brand a{margin-inline-start:auto;color:#fff;font-size:13px;text-decoration:none;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:5px 10px;white-space:nowrap}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:6px;margin:4px 0 14px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:500}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.tab.on{color:#0B1222}}
+.head{background:var(--band);color:#fff;border-radius:14px;padding:14px 18px;margin-bottom:14px;text-align:center}
+@media (prefers-color-scheme:dark){.head{color:#08162b}}
+.head h1{margin:0;font-size:20px}.head p{margin:2px 0 0;font-size:14px;opacity:.95}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:16px;color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+textarea{min-height:64px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+.hij{display:flex;gap:6px;align-items:center}.hij input{width:64px;text-align:center}
+.rules{margin:0;padding-inline-start:20px;font-size:14px}
+.rules li{margin-bottom:4px}
+.btn{white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.btn.pri{color:#0B1222}}
+.btn.small{padding:5px 10px;font-size:13px}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.btn:focus-visible,.sc:focus-visible,.mt:focus-visible,.tab:focus-visible{outline:3px solid #22CC77;outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--muted)}.small{font-size:13px}
+.err{color:var(--bad);font-size:14px;margin:8px 0 0}
+.ok{color:var(--good)}
+/* criteria */
+.crit{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.crit .top{display:flex;gap:10px;align-items:flex-start}
+.crit .num{width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.crit h3{margin:0;font-size:15px}
+.crit .ind{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.crit .ev{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;padding:10px;border-radius:10px;background:var(--bg)}
+.crit .ev .lab{grid-column:1/-1;font-size:13px;font-weight:700}
+.scs{display:flex;gap:4px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.scs .t{font-size:13px;color:var(--muted);margin-inline-end:6px}
+.sc{width:38px;height:36px;border-radius:9px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;font-weight:700}
+.sc.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){.sc.on{color:#0B1222}}
+.mts{display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.mt{border:1.5px solid var(--line);background:var(--surface);border-radius:9px;padding:6px 12px;cursor:pointer;font-weight:500}
+.mt.m.on{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.mt.n.on{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.evshow{margin-top:8px;font-size:14px;padding:8px 10px;border-radius:10px;background:var(--bg)}
+.evshow b{color:var(--accent)}
+.pill{display:inline-block;border-radius:20px;padding:1px 10px;font-size:12px;font-weight:700}
+.pill.p{background:var(--warn-soft);color:var(--warn)}.pill.d{background:var(--good-soft);color:var(--good)}
+.tot{display:flex;gap:10px;flex-wrap:wrap}
+.tot div{flex:1 1 160px;border-radius:12px;background:var(--accent-soft);padding:10px 14px}
+.tot b{display:block;font-size:22px;color:var(--accent)}
+/* signature */
+.sigbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sigimg{height:64px;max-width:220px;border-bottom:1.5px dashed var(--line);background:#fff;border-radius:6px}
+dialog{border:none;border-radius:16px;padding:16px;width:min(560px,94vw);background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(5,10,25,.5)}
+dialog h3{margin:0 0 8px}
+#pad{width:100%;height:220px;background:#fff;border:1.5px dashed #9aa;border-radius:12px;touch-action:none;display:block}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--surface);cursor:pointer;text-align:start;width:100%}
+.item:hover{border-color:var(--accent)}
+.item .r{display:flex;gap:10px;align-items:center;white-space:nowrap;font-size:13px}
+.adminchk{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.adminchk label{display:flex;gap:8px;align-items:flex-start}
+.adminchk input{width:auto;margin-top:5px}
+/* print */
+#print{display:none}
+@media print{
+  @page{size:A4;margin:9mm}
+  html,body{background:#fff!important;color:#000!important;font-size:10.5px;line-height:1.45}
+  .brand,.wrap,dialog{display:none!important}
+  #print{display:block}
+  .pp .band{background:#1f6fbf;color:#fff;text-align:center;padding:6px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pp .band b{font-size:14px;display:block}
+  .pp .meta{display:flex;justify-content:space-between;background:#eef1f6;padding:5px 8px;margin:5px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pp h4{margin:6px 0 3px;font-size:11.5px;color:#0b3f86}
+  .pp ol{margin:0;padding-inline-start:16px}
+  .pp table{width:100%;border-collapse:collapse;margin-top:3px}
+  .pp th{background:#1f6fbf;color:#fff;padding:4px;font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pp td{border:1px solid #9aa6b8;padding:4px;vertical-align:middle}
+  .pp td.c{text-align:center;white-space:nowrap}
+  .pp .gold{border:1px solid #d6a640;background:#fff8e6;padding:5px 8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pp .foot{display:grid;grid-template-columns:1fr 1fr;border:1px solid #9aa6b8;margin-top:4px}
+  .pp .foot>div{padding:6px 8px}.pp .foot>div+div{border-inline-start:1px solid #9aa6b8}
+  .pp .sg{height:42px;vertical-align:middle}
+  .pp .box{display:inline-block;width:10px;height:10px;border:1px solid #333;vertical-align:middle;margin-inline-end:3px;text-align:center;line-height:9px;font-size:9px}
+}
+</style>
+</head>
+<body>
+<div class="brand"><div class="in"><img src="../waed/rc-logo.png" alt="الهيئة الملكية للجبيل وينبع"><div class="nm"><b>واعد</b><span>بطاقة التقييم الذاتي الفني — ثانوية الدفي</span></div><a href="../waed/">بوابة واعد</a></div></div>
+<div class="wrap">
+  <div class="head"><h1>بطاقة التقييم الذاتي الفني للمعلم (المبنية على الشواهد)</h1><p>نموذج ضبط الجودة ومطابقة الأداء الفني الفعلي بالشواهد المادية</p></div>
+  <div class="tabs" role="tablist">
+    <button class="tab" data-v="form" role="tab">تقييمي الذاتي</button>
+    <button class="tab" data-v="mine" role="tab">حالة تقييمي</button>
+    <button class="tab" data-v="admin" role="tab">الإدارة</button>
+  </div>
+  <div id="view"></div>
+</div>
+
+<dialog id="sigDlg" aria-labelledby="sigT">
+  <h3 id="sigT">التوقيع</h3>
+  <p class="small muted" style="margin:0 0 8px">وقّع بإصبعك أو بالقلم داخل المربع.</p>
+  <canvas id="pad" width="600" height="220" aria-label="مساحة التوقيع"></canvas>
+  <div class="row" style="margin-top:10px;justify-content:space-between">
+    <button class="btn" id="sigClear">مسح</button>
+    <div class="row"><button class="btn" id="sigCancel">إلغاء</button><button class="btn pri" id="sigOk">اعتماد التوقيع</button></div>
+  </div>
+</dialog>
+<div id="print"></div>
+
+<script>
+/* رابط Apps Script. إن كان فارغًا تعمل الصفحة بوضع تجريبي محفوظ على هذا الجهاز فقط (رمز الإدارة التجريبي 0000) */
+const API_URL = "";
+
+const SPECS = [
+  { name:"كيمياء", teachers:["أحمد بن علي المطاوعة","نضال بن أحمد السبت","معيض بن جبران القحطاني","سالم بن فهد المالكي","حسين بن صالح اليامي","ملحم بن عبدالله الملحم"] },
+  { name:"أحياء", teachers:["نايف بن حبيب بوخمسين","سالم بن علي آل عمر","مازن بن أحمد سليماني","سعد بن عبدالرحمن الغامدي"] },
+  { name:"رياضيات", teachers:["عبدالكريم بن لافي الرشيدي","أحمد بن علي الزهراني","صالح بن عايض الحربي","سعد بن عيد الأحمري","عمر بن محمد الغامدي","علي بن حاظر الزهراني","عادل بن رزيق الصبحي"] },
+  { name:"حاسب آلي", teachers:["خالد بن عبدالله الشمراني","فيصل بن عبدالله الكلثم","علي بن بداح الدوسري"] },
+  { name:"اجتماعيات", teachers:["سعود بن خالد النفيعي","سلمان بن عايض العتيبي","عبدالله بن صالح الجديع"] },
+  { name:"تربية فنية", teachers:["أنور بن محمد آل حميد"] },
+  { name:"فيزياء", teachers:["هشام بن سعيد القحطاني","عبدالله عبدالهادي القحطاني","محمد بن سليمان العميم","الوليد بن مطلق البقمي"] },
+  { name:"لغة عربية", teachers:["عبدالله بن أسعد الفيفي","علي بن سفر الشهراني","خالد بن حسن دوشي","زهير بن إبراهيم الغامدي","عبدالرحمن بن حسن القراش","سلطان بن سليمان العتيبي","شامان بن هليل العنزي"] },
+  { name:"تربية إسلامية", teachers:["عبدالله بن حسين القحطاني","محسن بن سلطان القحطاني","محمد أبوطالب حمدي","علي بن أحمد جراح","ثامر بن نومان حصوي"] },
+  { name:"English", teachers:["عبدالله بن حمود المسعود","فيصل بن محمد الشهراني","صالح بن عبدالله الشهري","وليد بن خالد السرحان","خالد بن محمد الأسمري","فيصل بن فهد الملحم","عبدالعزيز بن حمد العيسى"] },
+  { name:"تربية بدنية", teachers:["أحمد بن خالد العرفة","صالح بن محمد اليوسف","عبدالله بن فهد الدخيل"] }
+];
+const ADMINS = [ ["ماجد الشمري","مدير المدرسة"], ["عبدالله الحمد","وكيل شؤون المعلمين"], ["عبدالإله القحطاني","وكيل شؤون الطلاب"] ];
+
+/* معايير البطاقة كما في النموذج الورقي. f = حقول الشاهد */
+const CRIT = [
+  { s:"التخطيط وتوزيع المنهج", i:"مطابقة الدروس المنفذة فعليًا للخطة الزمنية المعتمدة دون تأخير أو تكديس.",
+    f:[{k:"d",l:"تاريخ آخر درس منفذ",t:"text",ph:"مثل: 25/5"},{k:"w",l:"مطابق للأسبوع الدراسي رقم",t:"number"}],
+    p:e=>`تاريخ آخر درس منفذ: (${v(e.d)}) مطابق للأسبوع الدراسي رقم (${v(e.w)}) في سجل التحضير.` },
+  { s:"إعداد الدروس (منصة مدرستي)", i:"تحضير الدروس مسبقًا مع صياغة أسئلة تقويمية من إعداد المعلم.",
+    f:[{k:"t",l:"عنوان آخر درس تم إعداده",t:"text",w:1}],
+    p:e=>`عنوان آخر درس تم إعداده: (${v(e.t)})` },
+  { s:"سجلات المتابعة والدرجات", i:"رصد درجات المشاركة والواجبات والاختبارات القصيرة أولًا بأول بعدالة وشفافية.",
+    f:[{k:"r",l:"نسبة الرصد في السجل (%)",t:"number"},{k:"d",l:"حتى تاريخه",t:"text",ph:"مثل: 25/5"}],
+    p:e=>`نسبة الرصد في السجل: (${v(e.r)}%) حتى تاريخه (${v(e.d)})` },
+  { s:"معالجة الفاقد التعليمي", i:"تشخيص الطلاب المتعثرين وتنفيذ خطة علاجية تظهر أثر التحسن في درجاتهم.",
+    f:[{k:"n",l:"عدد الطلاب المستهدفين",t:"number"}],
+    p:e=>`عدد الطلاب المستهدفين: (${v(e.n)})` },
+  { s:"تصحيح أعمال الطلاب", i:"تصحيح دفاتر وكتب الطلاب بانتظام مع كتابة ملاحظات توجيهية.",
+    f:[{k:"d",l:"تاريخ آخر تصحيح",t:"text",ph:"مثل: 25/5"},{k:"c",l:"للفصل",t:"text",ph:"مثل: ثاني 1"}],
+    p:e=>`تاريخ آخر تصحيح في دفاتر وكتب الطلاب: (${v(e.d)}) للفصل (${v(e.c)}) قابل للفحص العشوائي.` },
+  { s:"تفعيل المنصة والتقنية", i:"انتظام رفع الواجبات والأنشطة التفاعلية ومناسبة عددها وفق المطلوب عبر (منصة مدرستي / التيمز).",
+    f:[{k:"h",l:"عدد الواجبات المنشورة",t:"number"},{k:"x",l:"عدد الاختبارات",t:"number"}],
+    p:e=>`إحصائية المنصة: عدد الواجبات المنشورة (${v(e.h)}) + عدد الاختبارات (${v(e.x)}) خلال الفترة السابقة.` },
+  { s:"التقويم وبناء الاختبارات", i:"بناء الاختبارات وفق جدول المواصفات وتنويع مستويات الأسئلة (فهم، تطبيق، تحليل).",
+    f:[{k:"a",l:"نسخة من الاختبارات المصححة",t:"check",cl:"مرفقة في ملف الإنجاز"}],
+    p:e=>`إرفاق عبر ملف الإنجاز: نسخة من الاختبارات المصححة ${e.a?"(مرفقة)":"(......)"}` },
+  { s:"التنمية المهنية وتبادل الخبرات", i:"حضور أو تنفيذ الدورات التدريبية، وتبادل الزيارات، وتنفيذ حصص نموذجية، وتفعيل مجتمعات التعلم.",
+    f:[{k:"t",l:"وصف الشاهد",t:"text",w:1}],
+    p:e=>`وصف الشاهد: ${v(e.t)}` }
+];
+const RULES = [
+  "لا تُعتمد أي درجة يضعها المعلم لنفسه ما لم يُدوّن الشاهد المادي الملموس الدال عليها بدقة في الخانة المخصصة.",
+  "يجب أن تكون الشواهد مؤرخة ومطابقة للفترة الزمنية المحددة أعلاه (تُستبعد الملفات الجاهزة أو المنقولة غير المفعلة).",
+  "تخضع جميع الشواهد المدونة للفحص والمطابقة العشوائية أو الكاملة من قِبل إدارة المدرسة، وتُسقط درجة البند عند عدم التطابق."
+];
+const CHECKS = [
+  "<b>فحص العينة العشوائية من الطلاب:</b> طلب دفاتر 3 طلاب من مستويات مختلفة (متفوق، متوسط، ضعيف) ومطابقة تاريخ آخر تصحيح بما كتبه المعلم في البند (5).",
+  "<b>فحص الفجوة بين الدرجات:</b> مقارنة درجات (المشاركة والواجبات) في سجل المعلم مع درجات (الاختبارات التحريرية)؛ منح درجات مشاركة كاملة لطلاب راسبين يكشف عدم دقة الرصد (البند 3).",
+  "<b>قاعدة الخصم التلقائي عند عدم التطابق:</b> إذا قيّم المعلم نفسه بـ (5/5) في معيار ما، وثبت للإدارة عدم صحة الشاهد أو عدم وجوده، تُسقط درجة المعيار بالكامل."
+];
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const v=x=>x===undefined||x===null||x===""?"......":esc(x);
+const AR=n=>String(n);
+const DRAFT="waed-selfeval-draft", MYCODE="waed-selfeval-code", ADM="waed-selfeval-admin";
+
+/* ---------- الاتصال بالخادم (أو الوضع التجريبي) ---------- */
+async function api(body){
+  if(API_URL){
+    const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+    return r.json();
+  }
+  return demo(body);
+}
+function demo(p){   // نفس سلوك الخادم، محفوظ على هذا الجهاز
+  const db=JSON.parse(localStorage.getItem("waed-selfeval-demo")||"[]"), save=()=>localStorage.setItem("waed-selfeval-demo",JSON.stringify(db));
+  const tot=a=>a.reduce((x,y)=>x+(+y||0),0);
+  if(p.action==="submit"){
+    let it=p.code&&db.find(x=>x.code===p.code);
+    if(it&&it.status==="تمت المطابقة") return {ok:false,error:"locked"};
+    const code=it?it.code:Math.random().toString(36).slice(2,14);
+    const o={id:it?it.id:"T-"+code.slice(0,4).toUpperCase(),at:new Date().toISOString(),teacher:p.teacher,subject:p.subject,hijri:p.hijri,total:tot(p.scores),status:"بانتظار المطابقة",approved:"",admin:"",matchedAt:"",scores:p.scores,evidence:p.evidence,match:[],checks:[],note:"",teacherSig:p.teacherSig,adminSig:"",code};
+    if(it) Object.assign(it,o); else db.push(o); save(); return {ok:true,code,id:o.id};
+  }
+  if(p.action==="mine"){ const it=db.find(x=>x.code===p.code); return it?{ok:true,item:it}:{ok:false,error:"notfound"}; }
+  if(p.action==="login") return p.pin==="0000"?{ok:true,token:"demo",name:p.name}:{ok:false,error:"login"};
+  if(p.action==="list") return {ok:true,items:db.slice().reverse()};
+  if(p.action==="match"){ const it=db.find(x=>x.id===p.id); if(!it) return {ok:false,error:"notfound"};
+    Object.assign(it,{match:p.match,checks:p.checks,note:p.note,adminSig:p.adminSig,status:"تمت المطابقة",admin:p.adminName,matchedAt:new Date().toISOString(),approved:it.scores.reduce((a,s,i)=>a+(p.match[i]==="m"?+s:0),0)}); save(); return {ok:true,item:it}; }
+  if(p.action==="reopen"){ const it=db.find(x=>x.id===p.id); Object.assign(it,{status:"بانتظار المطابقة",approved:"",admin:"",matchedAt:"",adminSig:""}); save(); return {ok:true}; }
+  return {ok:false,error:"bad"};
+}
+const ERR={incomplete:"أكمل جميع البيانات المطلوبة.",signature:"أضف التوقيع.",locked:"تمت مطابقة تقييمك، ولا يمكن تعديله إلا بعد أن تعيد الإدارة فتحه.",notfound:"لم يُعثر على التقييم.",login:"الرقم السري غير صحيح.",auth:"انتهت الجلسة، سجّل الدخول مرة أخرى.",bad:"حدث خطأ."};
+const errMsg=j=>ERR[j&&j.error]||"تعذّر الاتصال، تحقق من الإنترنت وحاول مرة أخرى.";
+
+/* ---------- التاريخ الهجري ---------- */
+function hijriToday(){
+  try{ const p=new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn",{day:"numeric",month:"numeric",year:"numeric"}).formatToParts(new Date());
+    const g=t=>(p.find(x=>x.type===t)||{}).value||""; return {d:g("day"),m:g("month"),y:g("year").replace(/\D/g,"")}; }catch(e){ return {d:"",m:"",y:"1448"}; }
+}
+
+/* ---------- التوقيع ---------- */
+let sigCb=null;
+(function(){
+  const c=$("#pad"), g=c.getContext("2d"); let drawing=false, last=null, dirty=false;
+  const pos=e=>{ const r=c.getBoundingClientRect(); return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]; };
+  const clear=()=>{ g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); dirty=false; };
+  c.addEventListener("pointerdown",e=>{ drawing=true; last=pos(e); c.setPointerCapture(e.pointerId); g.beginPath(); g.arc(last[0],last[1],1.4,0,7); g.fillStyle="#0a1a4a"; g.fill(); dirty=true; });
+  c.addEventListener("pointermove",e=>{ if(!drawing) return; const p=pos(e); g.strokeStyle="#0a1a4a"; g.lineWidth=3; g.lineCap="round"; g.lineJoin="round"; g.beginPath(); g.moveTo(last[0],last[1]); g.lineTo(p[0],p[1]); g.stroke(); last=p; dirty=true; });
+  ["pointerup","pointercancel","pointerleave"].forEach(t=>c.addEventListener(t,()=>drawing=false));
+  $("#sigClear").onclick=clear;
+  $("#sigCancel").onclick=()=>$("#sigDlg").close();
+  $("#sigOk").onclick=()=>{ if(!dirty){ alert("وقّع أولًا داخل المربع."); return; }
+    let url=c.toDataURL("image/png"); if(url.length>40000) url=c.toDataURL("image/jpeg",0.6);
+    $("#sigDlg").close(); sigCb&&sigCb(url); };
+  window.openSig=cb=>{ sigCb=cb; clear(); $("#sigDlg").showModal(); };
+})();
+
+/* ---------- العرض ---------- */
+let view="form", admin=null, items=[], openItem=null;
+function setView(x){ view=x; $$(".tab").forEach(b=>{ b.classList.toggle("on",b.dataset.v===x); b.setAttribute("aria-selected",b.dataset.v===x); }); render(); }
+$$(".tab").forEach(b=>b.onclick=()=>setView(b.dataset.v));
+function render(){ if(view==="form") renderForm(); else if(view==="mine") renderMine(); else renderAdmin(); }
+
+/* ===== المعلم: النموذج ===== */
+function draft(){ try{ return JSON.parse(localStorage.getItem(DRAFT)||"null")||{}; }catch(e){ return {}; } }
+function saveDraft(d){ try{ localStorage.setItem(DRAFT,JSON.stringify(d)); }catch(e){} }
+function renderForm(){
+  const d=draft(), h=d.hijri||hijriToday(); d.scores=d.scores||Array(8).fill(null); d.evidence=d.evidence||CRIT.map(()=>({}));
+  const teachers=(SPECS.find(s=>s.name===d.subject)||{teachers:[]}).teachers;
+  $("#view").innerHTML=`
+  ${!API_URL?`<div class="card" style="background:var(--warn-soft);border-color:transparent"><b>وضع تجريبي:</b> البيانات تُحفظ على هذا الجهاز فقط، ورمز الإدارة التجريبي 0000.</div>`:""}
+  <section class="card">
+    <h2>بيانات المعلم</h2>
+    <div class="grid">
+      <label class="f">التخصص / المادة<select id="fSubj"><option value="">اختر</option>${SPECS.map(s=>`<option ${s.name===d.subject?"selected":""}>${esc(s.name)}</option>`).join("")}</select></label>
+      <label class="f">اسم المعلم<select id="fName" ${d.subject?"":"disabled"}><option value="">${d.subject?"اختر اسمك":"اختر المادة أولًا"}</option>${teachers.map(t=>`<option ${t===d.teacher?"selected":""}>${esc(t)}</option>`).join("")}</select></label>
+      <label class="f">التاريخ (هجري)<span class="hij"><input id="hd" inputmode="numeric" value="${esc(h.d)}" aria-label="اليوم"> / <input id="hm" inputmode="numeric" value="${esc(h.m)}" aria-label="الشهر"> / <input id="hy" inputmode="numeric" value="${esc(h.y||"1448")}" aria-label="السنة"></span></label>
+    </div>
+  </section>
+  <section class="card">
+    <h2>تعليمات وضوابط اعتماد التقييم الذاتي (تُقرأ بعناية قبل التعبئة)</h2>
+    <ol class="rules">${RULES.map(r=>`<li>${esc(r)}</li>`).join("")}</ol>
+  </section>
+  <section class="card">
+    <h2>أولًا: مصفوفة التقييم الذاتي والشواهد الإلزامية</h2>
+    ${CRIT.map((c,i)=>`<div class="crit">
+      <div class="top"><span class="num">${i+1}</span><div><h3>${esc(c.s)}</h3><p class="ind">${esc(c.i)}</p></div></div>
+      <div class="ev"><span class="lab">الشاهد المادي الملموس (إلزامي لاحتساب الدرجة)</span>
+        ${c.f.map(f=>f.t==="check"
+          ?`<label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" data-ev="${i}:${f.k}" style="width:auto" ${d.evidence[i][f.k]?"checked":""}> ${esc(f.cl)}</label>`
+          :`<label class="f" ${f.w?'style="grid-column:1/-1"':""}>${esc(f.l)}<input type="${f.t}" data-ev="${i}:${f.k}" value="${esc(d.evidence[i][f.k]||"")}" ${f.ph?`placeholder="${esc(f.ph)}"`:""} ${f.t==="number"?'inputmode="numeric" min="0"':""}></label>`).join("")}
+      </div>
+      <div class="scs" role="radiogroup" aria-label="تقييم المعلم للمعيار ${i+1}"><span class="t">تقييمي (من 5):</span>${[0,1,2,3,4,5].map(n=>`<button class="sc ${d.scores[i]===n?"on":""}" data-sc="${i}:${n}" role="radio" aria-checked="${d.scores[i]===n}">${n}</button>`).join("")}</div>
+    </div>`).join("")}
+    <div class="tot"><div>مجموع تقييمي لنفسي<b id="myTot">${tot(d.scores)} / 40</b></div></div>
+  </section>
+  <section class="card">
+    <h2>ثالثًا: إقرار المعلم</h2>
+    <ul class="rules" style="list-style:'- '">
+      <li>تنفيذ الدروس: الالتزام بالخطة الدراسية واستيفاء متطلبات المادة واعتماد الكتاب كمرجع أساسي ووحيد.</li>
+      <li>أقر بأن جميع الدرجات والشواهد المدونة أعلاه صحيحة وتعكس الواقع الفعلي.</li>
+    </ul>
+    <div class="grid" style="margin-top:10px">
+      <label class="f">الاسم<input id="ackName" value="${esc(d.teacher||"")}" readonly placeholder="يظهر بعد اختيار اسمك أعلاه"></label>
+      <div class="f"><span class="small muted">التوقيع</span><div class="sigbox">${d.sig?`<img class="sigimg" src="${d.sig}" alt="توقيعك">`:""}<button class="btn small" id="signT">${d.sig?"إعادة التوقيع":"توقيع"}</button></div></div>
+    </div>
+  </section>
+  <div class="row">
+    <button class="btn pri" id="send">${localStorage.getItem(MYCODE)?"إرسال التعديل للإدارة":"إرسال التقييم للإدارة"}</button>
+    <button class="btn" id="prDraft">طباعة</button>
+  </div>
+  <p class="err" id="fErr" role="alert"></p>`;
+  const upd=()=>saveDraft(d);
+  $("#fSubj").onchange=e=>{ d.subject=e.target.value; d.teacher=""; upd(); renderForm(); };
+  $("#fName").onchange=e=>{ d.teacher=e.target.value; $("#ackName").value=d.teacher; upd(); };
+  ["hd","hm","hy"].forEach(id=>$("#"+id).oninput=()=>{ d.hijri={d:$("#hd").value,m:$("#hm").value,y:$("#hy").value}; upd(); });
+  $$("[data-ev]").forEach(el=>el.oninput=el.onchange=()=>{ const [i,k]=el.dataset.ev.split(":"); d.evidence[+i][k]= el.type==="checkbox"?el.checked:el.value; upd(); });
+  $$("[data-sc]").forEach(b=>b.onclick=()=>{ const [i,n]=b.dataset.sc.split(":").map(Number); d.scores[i]=n; upd();
+    $$(`[data-sc^="${i}:"]`).forEach(x=>{ const on=x===b; x.classList.toggle("on",on); x.setAttribute("aria-checked",on); }); $("#myTot").textContent=tot(d.scores)+" / 40"; });
+  $("#signT").onclick=()=>openSig(url=>{ d.sig=url; upd(); renderForm(); });
+  $("#prDraft").onclick=()=>{ d.hijri={d:$("#hd").value,m:$("#hm").value,y:$("#hy").value}; printCard(fromDraft(d)); };
+  $("#send").onclick=async()=>{
+    const e=$("#fErr"); e.textContent="";
+    if(!d.teacher){ e.textContent="اختر المادة واسمك."; return; }
+    const miss=d.scores.findIndex(x=>x===null); if(miss>=0){ e.textContent=`حدد تقييمك للمعيار ${miss+1}.`; return; }
+    const noEv=CRIT.findIndex((c,i)=>d.scores[i]>0 && !c.f.some(f=>d.evidence[i][f.k])); if(noEv>=0){ e.textContent=`دوّن شاهد المعيار ${noEv+1}، فلا تُعتمد الدرجة دون شاهد.`; return; }
+    if(!d.sig){ e.textContent="أضف توقيعك في الإقرار."; return; }
+    const b=$("#send"); b.disabled=true; b.textContent="جارٍ الإرسال…";
+    try{
+      const j=await api({action:"submit",code:localStorage.getItem(MYCODE)||"",teacher:d.teacher,subject:d.subject,hijri:hijriText({d:$("#hd").value,m:$("#hm").value,y:$("#hy").value}),scores:d.scores,evidence:d.evidence,teacherSig:d.sig});
+      if(!j.ok) throw j;
+      localStorage.setItem(MYCODE,j.code); setView("mine");
+    }catch(j){ e.textContent=errMsg(j); b.disabled=false; b.textContent="إرسال التقييم للإدارة"; }
+  };
+}
+const tot=a=>(a||[]).reduce((x,y)=>x+(+y||0),0);
+const hijriText=h=>h?`${h.d||"..."} / ${h.m||"..."} / ${h.y||"1448"}`:"";
+function fromDraft(d){ return {teacher:d.teacher,subject:d.subject,hijri:hijriText(d.hijri||hijriToday()),scores:d.scores||[],evidence:d.evidence||[],match:[],teacherSig:d.sig||"",status:""}; }
+
+/* ===== المعلم: الحالة ===== */
+async function renderMine(){
+  const code=localStorage.getItem(MYCODE);
+  if(!code){ $("#view").innerHTML=`<section class="card"><p>لم ترسل تقييمًا من هذا الجهاز بعد.</p><button class="btn pri" onclick="setView('form')">ابدأ التقييم</button></section>`; return; }
+  $("#view").innerHTML=`<section class="card"><p class="muted">جارٍ التحميل…</p></section>`;
+  let j; try{ j=await api({action:"mine",code}); }catch(e){ j=null; }
+  if(!j||!j.ok){ $("#view").innerHTML=`<section class="card"><p class="err">${esc(errMsg(j))}</p></section>`; return; }
+  const it=j.item, done=it.status==="تمت المطابقة";
+  $("#view").innerHTML=`<section class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(it.teacher)} — ${esc(it.subject)}</h2><span class="pill ${done?"d":"p"}">${esc(it.status)}</span></div>
+    <p class="small muted">رقم التقييم: ${esc(it.id)} · التاريخ: ${esc(it.hijri)}</p>
+    <div class="tot"><div>مجموع تقييمي لنفسي<b>${it.total} / 40</b></div>${done?`<div>المجموع المعتمد بعد فحص الشواهد<b>${it.approved} / 40</b></div>`:""}</div>
+    ${done?`<p class="small" style="margin-top:10px">طابقه: ${esc(it.admin)}</p>${it.note?`<p class="evshow"><b>ملاحظات الإدارة:</b> ${esc(it.note)}</p>`:""}
+      ${CRIT.map((c,i)=>`<div class="evshow">${i+1}. ${esc(c.s)}: تقييمي ${it.scores[i]}/5 — ${it.match[i]==="m"?'<b class="ok">مطابق</b>':'<b style="color:var(--bad)">غير مطابق (أُسقطت درجة البند)</b>'}</div>`).join("")}`
+      :`<p class="small" style="margin-top:10px">ستطلع الإدارة على تقييمك وشواهدك وتطابقها. يمكنك تعديل تقييمك قبل المطابقة.</p>`}
+    <div class="row" style="margin-top:14px">
+      <button class="btn pri" id="prMine">طباعة</button>
+      ${done?"":`<button class="btn" id="editMine">تعديل تقييمي</button>`}
+    </div></section>`;
+  $("#prMine").onclick=()=>printCard(it);
+  if($("#editMine")) $("#editMine").onclick=()=>{ const h=String(it.hijri).split("/").map(s=>s.trim());
+    saveDraft({subject:it.subject,teacher:it.teacher,hijri:{d:h[0],m:h[1],y:h[2]},scores:it.scores,evidence:it.evidence,sig:it.teacherSig}); setView("form"); };
+}
+
+/* ===== الإدارة ===== */
+function renderAdmin(){
+  if(!admin){ try{ admin=JSON.parse(sessionStorage.getItem(ADM)||"null"); }catch(e){} }
+  if(!admin){
+    $("#view").innerHTML=`<section class="card" style="max-width:420px">
+      <h2>دخول الإدارة</h2>
+      <label class="f">الاسم<select id="aName">${ADMINS.map(a=>`<option value="${esc(a[0])}">${esc(a[1])}</option>`).join("")}</select></label>
+      <label class="f" style="margin-top:8px">الرقم السري<input id="aPin" type="password" inputmode="numeric" autocomplete="off"></label>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="aGo">دخول</button></div>
+      <p class="err" id="aErr" role="alert"></p></section>`;
+    const go=async()=>{ const j=await api({action:"login",name:$("#aName").value,pin:$("#aPin").value}).catch(()=>null);
+      if(!j||!j.ok){ $("#aErr").textContent=errMsg(j); return; }
+      admin={name:j.name,token:j.token}; sessionStorage.setItem(ADM,JSON.stringify(admin)); renderAdmin(); };
+    $("#aGo").onclick=go; $("#aPin").onkeydown=e=>{ if(e.key==="Enter") go(); };
+    return;
+  }
+  if(openItem) return renderMatch();
+  loadList();
+}
+const roleOf=n=>(ADMINS.find(a=>a[0]===n)||[n,n])[1];
+let filter="p";
+async function loadList(){
+  $("#view").innerHTML=`<section class="card"><p class="muted">جارٍ التحميل…</p></section>`;
+  const j=await api({action:"list",token:admin.token}).catch(()=>null);
+  if(!j||!j.ok){ if(j&&j.error==="auth"){ admin=null; sessionStorage.removeItem(ADM); return renderAdmin(); } $("#view").innerHTML=`<section class="card"><p class="err">${esc(errMsg(j))}</p></section>`; return; }
+  items=j.items; drawList();
+}
+function drawList(){
+  const p=items.filter(x=>x.status!=="تمت المطابقة"), d=items.filter(x=>x.status==="تمت المطابقة");
+  const show=filter==="p"?p:d;
+  $("#view").innerHTML=`<section class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">تقييمات المعلمين</h2><span class="small muted">${esc(roleOf(admin.name))} · <a href="#" id="out">خروج</a></span></div>
+    <div class="tabs" style="margin-top:10px"><button class="tab ${filter==="p"?"on":""}" data-f="p">بانتظار المطابقة (${p.length})</button><button class="tab ${filter==="d"?"on":""}" data-f="d">تمت المطابقة (${d.length})</button></div>
+    <input id="q" placeholder="بحث باسم المعلم أو المادة" style="margin-bottom:10px">
+    <div class="list" id="lst">${show.length?show.map(x=>`<button class="item" data-id="${esc(x.id)}" data-s="${esc(x.teacher+" "+x.subject)}"><span><b>${esc(x.teacher)}</b><br><span class="small muted">${esc(x.subject)} · ${esc(x.hijri)}</span></span><span class="r">تقييمه ${x.total}/40${x.status==="تمت المطابقة"?` · المعتمد <b>${x.approved}/40</b>`:""}</span></button>`).join(""):`<p class="muted">لا يوجد.</p>`}</div>
+  </section>`;
+  $("#out").onclick=e=>{ e.preventDefault(); admin=null; sessionStorage.removeItem(ADM); renderAdmin(); };
+  $$("[data-f]").forEach(b=>b.onclick=()=>{ filter=b.dataset.f; drawList(); });
+  $("#q").oninput=e=>{ const q=e.target.value.trim(); $$("#lst .item").forEach(b=>b.hidden=q&&!b.dataset.s.includes(q)); };
+  $$("[data-id]").forEach(b=>b.onclick=()=>{ openItem=JSON.parse(JSON.stringify(items.find(x=>x.id===b.dataset.id))); openItem.match=openItem.match&&openItem.match.length?openItem.match:Array(8).fill(""); openItem.checks=openItem.checks||[]; renderMatch(); });
+}
+function renderMatch(){
+  const it=openItem, done=it.status==="تمت المطابقة";
+  const approved=it.scores.reduce((a,s,i)=>a+(it.match[i]==="m"?+s:0),0);
+  $("#view").innerHTML=`<section class="card">
+    <div class="row" style="justify-content:space-between"><button class="btn small" id="back">→ القائمة</button><span class="pill ${done?"d":"p"}">${esc(it.status)}</span></div>
+    <h2 style="margin:10px 0 2px">${esc(it.teacher)}</h2><p class="small muted" style="margin:0">${esc(it.subject)} · ${esc(it.hijri)} · رقم ${esc(it.id)}</p>
+  </section>
+  <section class="card">
+    <h2>مطابقة الشواهد</h2>
+    ${CRIT.map((c,i)=>`<div class="crit">
+      <div class="top"><span class="num">${i+1}</span><div style="flex:1"><h3>${esc(c.s)}</h3><p class="ind">${esc(c.i)}</p></div><b style="white-space:nowrap">تقييمه ${it.scores[i]} / 5</b></div>
+      <div class="evshow"><b>الشاهد:</b> ${c.p(it.evidence[i]||{})}</div>
+      <div class="mts" role="radiogroup" aria-label="مطابقة المعيار ${i+1}">
+        <button class="mt m ${it.match[i]==="m"?"on":""}" data-mt="${i}:m" ${done?"disabled":""}>مطابق</button>
+        <button class="mt n ${it.match[i]==="n"?"on":""}" data-mt="${i}:n" ${done?"disabled":""}>غير مطابق</button>
+        ${it.match[i]==="n"?`<span class="small" style="color:var(--bad)">تُسقط درجة البند</span>`:""}
+      </div></div>`).join("")}
+  </section>
+  <section class="card">
+    <h2>ثانيًا: آلية الفحص الثلاثي السريع للإدارة</h2>
+    <div class="adminchk">${CHECKS.map((t,i)=>`<label><input type="checkbox" data-ck="${i}" ${it.checks[i]?"checked":""} ${done?"disabled":""}><span>${t}</span></label>`).join("")}</div>
+    <label class="f" style="margin-top:10px">ملاحظات للمعلم (اختياري)<textarea id="note" ${done?"readonly":""}>${esc(it.note||"")}</textarea></label>
+  </section>
+  <section class="card">
+    <h2>نتيجة المطابقة والاعتماد</h2>
+    <div class="tot"><div>مجموع تقييم المعلم لنفسه<b>${tot(it.scores)} / 40</b></div><div>مجموع الدرجات المعتمدة بعد فحص الشواهد<b id="appr">${approved} / 40</b></div></div>
+    <div class="grid" style="margin-top:12px">
+      <label class="f">مدير / وكيل<input value="${esc(done?it.admin:admin.name)} — ${esc(roleOf(done?it.admin:admin.name))}" readonly></label>
+      <div class="f"><span class="small muted">التوقيع</span><div class="sigbox">${it.adminSig?`<img class="sigimg" src="${it.adminSig}" alt="توقيع الإدارة">`:""}${done?"":`<button class="btn small" id="signA">${it.adminSig?"إعادة التوقيع":"توقيع"}</button>`}</div></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      ${done?`<button class="btn" id="reopen">إعادة فتح المطابقة</button>`:`<button class="btn pri" id="saveM">اعتماد المطابقة</button>`}
+      <button class="btn" id="prA">طباعة</button>
+    </div>
+    <p class="err" id="mErr" role="alert"></p>
+  </section>`;
+  $("#back").onclick=()=>{ openItem=null; loadList(); };
+  $$("[data-mt]").forEach(b=>b.onclick=()=>{ const [i,m]=b.dataset.mt.split(":"); it.match[+i]=m; renderMatch(); });
+  $$("[data-ck]").forEach(c=>c.onchange=()=>it.checks[+c.dataset.ck]=c.checked);
+  $("#note").oninput=e=>it.note=e.target.value;
+  if($("#signA")) $("#signA").onclick=()=>openSig(url=>{ it.adminSig=url; renderMatch(); });
+  $("#prA").onclick=()=>printCard(Object.assign({},it,{admin:done?it.admin:admin.name}));
+  if($("#saveM")) $("#saveM").onclick=async()=>{
+    const e=$("#mErr"); const miss=it.match.findIndex(x=>!x);
+    if(miss>=0){ e.textContent=`حدد مطابقة المعيار ${miss+1}.`; return; }
+    if(!it.adminSig){ e.textContent="أضف توقيعك."; return; }
+    const j=await api({action:"match",token:admin.token,id:it.id,match:it.match,checks:it.checks,note:it.note||"",adminSig:it.adminSig,adminName:admin.name}).catch(()=>null);
+    if(!j||!j.ok){ e.textContent=errMsg(j); return; }
+    openItem=Object.assign(it,j.item||{}, {status:"تمت المطابقة",admin:admin.name}); renderMatch();
+  };
+  if($("#reopen")) $("#reopen").onclick=async()=>{
+    if(!confirm("إعادة فتح المطابقة تلغي الاعتماد والتوقيع، ويستطيع المعلم تعديل تقييمه. متابعة؟")) return;
+    const j=await api({action:"reopen",token:admin.token,id:it.id}).catch(()=>null);
+    if(!j||!j.ok){ $("#mErr").textContent=errMsg(j); return; }
+    Object.assign(it,{status:"بانتظار المطابقة",approved:"",admin:"",adminSig:""}); renderMatch();
+  };
+}
+
+/* ---------- الطباعة بشكل النموذج الورقي ---------- */
+function printCard(it){
+  const done=it.status==="تمت المطابقة", m=it.match||[];
+  const box=on=>`<span class="box">${on?"✓":""}</span>`;
+  const approved=done?it.approved:"..........";
+  $("#print").innerHTML=`<div class="pp">
+    <div class="band"><b>بطاقة التقييم الذاتي الفني للمعلم (المبنية على الشواهد)</b>نموذج ضبط الجودة ومطابقة الأداء الفني الفعلي بالشواهد المادية</div>
+    <div class="meta"><span>اسم المعلم: <b>${v(it.teacher)}</b></span><span>التخصص / المادة: <b>${v(it.subject)}</b></span><span>التاريخ: <b>${v(it.hijri)}</b></span></div>
+    <h4>تعليمات وضوابط اعتماد التقييم الذاتي (تُقرأ بعناية قبل التعبئة):</h4>
+    <ol>${RULES.map(r=>`<li>${esc(r)}</li>`).join("")}</ol>
+    <h4>أولًا: مصفوفة التقييم الذاتي والشواهد الإلزامية</h4>
+    <table><thead><tr><th>م</th><th>المعيار الفني</th><th>مؤشر الأداء القابل للقياس</th><th>تقييم المعلم<br>(من 5)</th><th>الشاهد المادي الملموس<br>(إلزامي لاحتساب الدرجة)</th><th>مطابقة الإدارة</th></tr></thead>
+    <tbody>${CRIT.map((c,i)=>`<tr><td class="c">${i+1}</td><td>${esc(c.s)}</td><td>${esc(c.i)}</td><td class="c">${it.scores[i]==null?"....":it.scores[i]} / 5</td><td>${c.p((it.evidence||[])[i]||{})}</td><td class="c" style="text-align:start">${box(m[i]==="m")}مطابق<br>${box(m[i]==="n")}غير مطابق</td></tr>`).join("")}</tbody></table>
+    <h4>ثانيًا: آلية الفحص الثلاثي السريع للإدارة:</h4>
+    <div class="gold"><ol>${CHECKS.map((t,i)=>`<li>${(it.checks||[])[i]?"✓ ":""}${t}</li>`).join("")}</ol>${it.note?`<p style="margin:4px 0 0"><b>ملاحظات الإدارة:</b> ${esc(it.note)}</p>`:""}</div>
+    <h4>ثالثًا: إقرار المعلم واعتماد إدارة المدرسة</h4>
+    <div class="foot">
+      <div><b>إقرار المعلم:</b><br>- تنفيذ الدروس: الالتزام بالخطة الدراسية واستيفاء متطلبات المادة واعتماد الكتاب كمرجع أساسي ووحيد.<br>- أقر بأن جميع الدرجات والشواهد المدونة أعلاه صحيحة وتعكس الواقع الفعلي.<br>
+        الاسم: <b>${v(it.teacher)}</b><br>التوقيع: ${it.teacherSig?`<img class="sg" src="${it.teacherSig}" alt="">`:"............"}</div>
+      <div><b>نتيجة مطابقة الإدارة والاعتماد:</b><br>• مجموع تقييم المعلم لنفسه: ( ${tot(it.scores)} / 40 )<br>• مجموع الدرجات المعتمدة بعد فحص الشواهد: ( ${approved} / 40 )<br>
+        مدير / وكيل: <b>${done||it.admin?esc(it.admin||""):"............"}</b><br>التوقيع: ${it.adminSig?`<img class="sg" src="${it.adminSig}" alt="">`:"............"}</div>
+    </div></div>`;
+  setTimeout(()=>window.print(),150);
+}
+
+setView(localStorage.getItem(MYCODE)?"mine":"form");
+</script>
+</body>
+</html>
