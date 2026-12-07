@@ -96,7 +96,7 @@ th{color:var(--muted);font-weight:500;font-size:12.5px}
 .scanbox{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
 .scanbox input{display:none}
 .overlay{width:100%;max-width:520px;border-radius:10px;display:block;margin:0 auto 10px}
-.ansgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.ansgrid{display:grid;grid-template-rows:repeat(var(--rows),auto);grid-auto-flow:column;grid-auto-columns:minmax(58px,1fr);gap:6px}
 .ans{border:1px solid var(--line);border-radius:10px;padding:4px;text-align:center;cursor:pointer;background:var(--bg)}
 .ans .q{font-size:11px;color:var(--muted)}
 .ans .a{font-weight:700;font-size:16px}
@@ -153,6 +153,8 @@ const TF_AR = ["ص","خ"], TF_EN = ["T","F"], TF_WORD_AR = ["صح","خطأ"], TF
 function isTF(ex,i){ return !!(ex && ex.tf && ex.tf[i]); }
 function nOf(ex,i){ return isTF(ex,i)?2:ex.nopt; }
 function lab(ex,i,a){ return a<0?"":isTF(ex,i)?(isEn(ex)?TF_EN:TF_AR)[a]:LET[a]; }
+/* review grid: questions run down each column like the answer sheet (1, 2, 3 …), as many columns as fit the screen */
+function ansRows(n){ const w=Math.min(window.innerWidth||800,860)-64, cols=Math.max(1,Math.min(10,Math.floor((w+6)/70))); return Math.max(Math.min(n,5),Math.ceil(n/cols)); }
 function tfCount(ex){ return (ex.tf||[]).filter(Boolean).length; }
 /* "1-5, 8" → [0,1,2,3,4,7] */
 function parseNums(txt, max){ const out=new Set(); String(txt||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).split(/[,،\s]+/).forEach(p=>{ const m=p.match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/); if(!m) return; let a=+m[1], b=m[2]?+m[2]:a; if(a>b)[a,b]=[b,a]; for(let i=a;i<=b;i++) if(i>=1&&i<=max) out.add(i-1); }); return [...out].sort((a,b)=>a-b); }
@@ -787,7 +789,7 @@ function reviewHTML(){
    ${R.formBad?'<br><span style="color:var(--warn)">رمز النموذج غير واضح، اختره يدويًا.</span>':""}
    ${exists?'<br><span style="color:var(--warn)">هذا الرقم مصحح من قبل، الحفظ يستبدل النتيجة القديمة.</span>':""}</p>
    <p class="small muted">اضغط على أي سؤال لتغيير الإجابة المقروءة.</p>
-   <div class="ansgrid">${R.answers.map((a,i)=>{ const k=key[i]; const cls=a<0?"flag":(k>=0&&a===k?"ok":"no");
+   <div class="ansgrid" style="--rows:${ansRows(R.answers.length)}">${R.answers.map((a,i)=>{ const k=key[i]; const cls=a<0?"flag":(k>=0&&a===k?"ok":"no");
       return `<button class="ans ${cls}" data-a="${i}"><div class="q">${i+1}</div><div class="a">${a>=0?lab(ex,i,a):(a===-2?"متعدد":"—")}</div></button>`;}).join("")}</div>
    <div class="row" style="margin-top:12px"><button class="btn pri" id="saveRes">حفظ النتيجة${UI.queue.length?" والتالي":""}</button><button class="btn" id="skipRes">تجاهل</button></div>`;
 }
