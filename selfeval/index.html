@@ -158,7 +158,7 @@ const SPECS = [
   { name:"English", teachers:["عبدالله بن حمود المسعود","فيصل بن محمد الشهراني","صالح بن عبدالله الشهري","وليد بن خالد السرحان","خالد بن محمد الأسمري","فيصل بن فهد الملحم","عبدالعزيز بن حمد العيسى"] },
   { name:"تربية بدنية", teachers:["أحمد بن خالد العرفة","صالح بن محمد اليوسف","عبدالله بن فهد الدخيل"] }
 ];
-const ADMINS = [ ["ماجد الشمري","مدير المدرسة"], ["عبدالله الحمد","وكيل شؤون المعلمين"], ["عبدالإله القحطاني","وكيل شؤون الطلاب"] ];
+const ADMINS = [ ["ماجد الشمري","مدير المدرسة"], ["عبدالله الحمد","وكيل شؤون المعلمين"], ["عبدالإله القحطاني","وكيل شؤون الطلاب"], ["أدمن","مسؤول البوابة"] ];
 
 /* معايير البطاقة كما في النموذج الورقي. f = حقول الشاهد */
 const CRIT = [
@@ -369,7 +369,7 @@ function renderAdmin(){
     $("#view").innerHTML=`<section class="card" style="max-width:420px">
       <h2>دخول الإدارة</h2>
       <label class="f">الاسم<select id="aName">${ADMINS.map(a=>`<option value="${esc(a[0])}">${esc(a[1])}</option>`).join("")}</select></label>
-      <label class="f" style="margin-top:8px">الرقم السري<input id="aPin" type="password" inputmode="numeric" autocomplete="off"></label>
+      <label class="f" style="margin-top:8px">الرقم السري (نفس رقم صفحة الزيارات الفنية)<input id="aPin" type="password" inputmode="numeric" autocomplete="off"></label>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="aGo">دخول</button></div>
       <p class="err" id="aErr" role="alert"></p></section>`;
     const go=async()=>{ const j=await api({action:"login",name:$("#aName").value,pin:$("#aPin").value}).catch(()=>null);
