@@ -96,6 +96,11 @@ th{color:var(--muted);font-weight:500;font-size:12.5px}
 .scanbox{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
 .scanbox input{display:none}
 .overlay{width:100%;max-width:520px;border-radius:10px;display:block;margin:0 auto 10px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.modec{font:inherit;color:inherit;text-align:start;display:flex;flex-direction:column;gap:3px;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px;cursor:pointer}
+.modec svg{width:100%;height:auto;background:#EEF1F6;border-radius:8px;margin-bottom:4px}
+.modec.on{border-color:var(--accent,#2346D6);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#2346D6) 25%,transparent)}
+@media (max-width:460px){.modes{grid-template-columns:1fr}}
 .ansgrid{display:grid;grid-template-rows:repeat(var(--rows),auto);grid-auto-flow:column;grid-auto-columns:minmax(58px,1fr);gap:6px}
 .ans{border:1px solid var(--line);border-radius:10px;padding:4px;text-align:center;cursor:pointer;background:var(--bg)}
 .ans .q{font-size:11px;color:var(--muted)}
@@ -211,6 +216,16 @@ const Pics = {
       if(sx<0||sy<0||sx>=sw||sy>=sh){ d[o]=d[o+1]=d[o+2]=255; } else { const q=(sy*sw+sx)*4; d[o]=sd[q]; d[o+1]=sd[q+1]; d[o+2]=sd[q+2]; }
       d[o+3]=255; } }
     g.putImageData(im,0,0); cv.toBlob(b=>{ if(b) this.put(ex,sid,b); },"image/jpeg",0.72);
+  }catch(e){} },30); },
+  /* several pages (bubbles-under-questions exams): each straightened page, stacked top to bottom in one picture */
+  saveMulti(ex,sid,pages){ if(!pages||!pages.length) return; setTimeout(()=>{ try{
+    const k=3, W=210*k, Hp=297*k, cv=document.createElement("canvas"); cv.width=W; cv.height=Hp*pages.length; const g=cv.getContext("2d");
+    pages.forEach((p,s)=>{ const src=p.canvas, H=p.H, sw=src.width, sh=src.height, sd=src.getContext("2d").getImageData(0,0,sw,sh).data, im=g.createImageData(W,Hp), d=im.data;
+      for(let y=0;y<Hp;y++){ const my=(y+0.5)/k; for(let x=0;x<W;x++){ const mx=(x+0.5)/k;
+        const zz=H[6]*mx+H[7]*my+H[8], u=Math.round((H[0]*mx+H[1]*my+H[2])/zz), v=Math.round((H[3]*mx+H[4]*my+H[5])/zz), o=(y*W+x)*4;
+        if(u<0||v<0||u>=sw||v>=sh){ d[o]=d[o+1]=d[o+2]=255; } else { const q=(v*sw+u)*4; d[o]=sd[q]; d[o+1]=sd[q+1]; d[o+2]=sd[q+2]; } d[o+3]=255; } }
+      g.putImageData(im,0,s*Hp); });
+    cv.toBlob(b=>{ if(b) this.put(ex,sid,b); },"image/jpeg",0.7);
   }catch(e){} },30); }
 };
 /* school list: kept in a private Google Sheet; a teacher downloads it once with the school code and it stays on this device only */
@@ -557,6 +572,106 @@ const OMR = {
     return n?s/n:255;
   }
 };
+/* ====================== bubbles under every question (the question paper carries its own bubbles) ======================
+   Every page: the same four corner squares (bottom pair at y=272), a small black square in the side margin beside each answer row,
+   and a 20-square code along the bottom (first question on the page, how many, form, page number). So each photo describes itself:
+   nothing about where the rows fell when the page was printed has to be stored. Page 1 of each form also has the student-ID bubbles. */
+const EMB={fid:[[14,14],[196,14],[196,272],[14,272]], fidSize:9, orient:[28,14], orientSize:4.5,
+  white:[[8,40],[202,40],[202,255],[8,255]], top1:114, top:25, bottom:264, mx:191.5, ms:3.4, bx:[166,155,144,133], br:3.2,
+  bitY:272, bitS:3.4, idX0:28, idDX:6.6, idY0:57, idDY:5.4, idR:2.1};
+function embBitX(i){ return 34+i*7; }
+function embX(ex,x){ return isEn(ex)?210-x:x; }
+function embIdX(ex,c){ const n=ex.idDigits; return isEn(ex)? 182-(n-1-c)*EMB.idDX : EMB.idX0+c*EMB.idDX; }
+function embBits(firstQ,count,form,page){ const d=[], put=(v,n)=>{ for(let i=n-1;i>=0;i--) d.push((v>>i)&1); };
+  put(firstQ,6); put(count,5); put(form,3); put(page,3); return [1,...d,d.reduce((a,b)=>a^b,0),1]; }
+function embDecode(b){ if(b.length!==20||!b[0]||!b[19]) return null; const d=b.slice(1,18); if(d.reduce((a,c)=>a^c,0)!==b[18]) return null;
+  const get=(s,n)=>d.slice(s,s+n).reduce((a,c)=>a*2+c,0); return {firstQ:get(0,6), count:get(6,5), form:get(11,3), page:get(14,3)}; }
+OMR.readEmb=function(img, ex, maxSide){
+  const G=this.toGray(img, maxSide||1600), cands=this.findCorners(G), GE=EMB;
+  const sideP=[[24,14],[14,24],[24,24],[60,14],[105,14],[150,14],[14,100],[14,200],[8,150],[202,150],[24,272],[180,272]];
+  let H=null, fidN=0;
+  for(const P of cands){
+    let bestH=null, bestO=1e9;
+    for(let r=0;r<4;r++){ const dst=[0,1,2,3].map(i=>P[(i+r)%4]); const h=homography(GE.fid, dst.map(p=>[p.cx,p.cy])); const o=this.mean(G,h,GE.orient[0],GE.orient[1],1.4); if(o<bestO){bestO=o;bestH=h;} }
+    const w=GE.white.reduce((t,[x,y])=>t+this.mean(G,bestH,x,y,3),0)/4, kk=GE.fid.reduce((t,[x,y])=>t+this.mean(G,bestH,x,y,2.5),0)/4;
+    const side=sideP.map(([x,y])=>this.mean(G,bestH,x,y,1.2));
+    const [ox,oy]=applyH(bestH,GE.orient[0],GE.orient[1]), fn=P.reduce((t,q)=>t+q.n,0)/4, fs=Math.sqrt(fn);
+    const om=this._blobs.find(q=>Math.hypot(q.cx-ox,q.cy-oy)<fs*0.45 && q.n>fn*0.1 && q.n<fn*0.5);
+    if(om && w-bestO > 0.6*(w-kk) && Math.min(...side) > kk+0.55*(w-kk)){ H=bestH; fidN=fn; break; }
+  }
+  if(!H) return {ok:false, reason:"corners", G};
+  const W=GE.white.map(([x,y])=>this.mean(G,H,x,y,3)), B=GE.fid.map(([x,y])=>this.mean(G,H,x,y,2.5));
+  const interp=(arr,x,y)=>{ const u=Math.max(0,Math.min(1,(x-14)/182)), v=Math.max(0,Math.min(1,(y-14)/258)); return (1-u)*(1-v)*arr[0]+u*(1-v)*arr[1]+u*v*arr[2]+(1-u)*v*arr[3]; };
+  const dark=(x,y,r)=>{ const m=this.mean(G,H,x,y,r), w=interp(W,x,y), k=interp(B,x,y); return Math.max(0,Math.min(1,(w-m)/Math.max(20,w-k))); };
+  // the page code: try small shifts (bent paper) and keep the one where every square reads clearly black or clearly white
+  let code=null, bestC=-1;
+  for(let dx=-1.6;dx<=1.6+1e-9;dx+=0.8){
+    const v=[...Array(20).keys()].map(i=>{ let m=0; for(let dy=-2.4;dy<=2.4+1e-9;dy+=0.6){ const t=dark(embBitX(i)+dx,EMB.bitY+dy,1.0); if(t>m) m=t; } return m; }), c=v.reduce((a,x)=>a+Math.abs(x-0.5),0);
+    if(c>bestC){ const d=embDecode(v.map(x=>x>0.5?1:0)); if(d){ bestC=c; code=d; } } }
+  if(!code || code.form>=ex.nforms || !code.count || code.firstQ+code.count>ex.nq) return {ok:false, reason:"code", G};
+  // the row squares in the side margin: one per question on this page
+  const MX=embX(ex,EMB.mx), y0=(code.page===0?EMB.top1:EMB.top)-4, y1=EMB.bottom+4, st=0.25, prof=[];
+  for(let y=y0;y<=y1+1e-9;y+=st){ let m=0; for(let dx=-1.6;dx<=1.6+1e-9;dx+=0.8){ const v=dark(MX+dx,y,0.7); if(v>m) m=v; } prof.push(m); }
+  let runs=[], s=-1; prof.push(0);
+  prof.forEach((v,i)=>{ if(v>0.5){ if(s<0) s=i; } else if(s>=0){ runs.push({c:y0+(s+i-1)/2*st, len:(i-s)*st}); s=-1; } });
+  runs=runs.filter(r=>r.len>=2 && r.len<=5.4);
+  if(runs.length>code.count) runs=runs.sort((a,b)=>Math.abs(a.len-EMB.ms)-Math.abs(b.len-EMB.ms)).slice(0,code.count).sort((a,b)=>a.c-b.c);
+  if(runs.length!==code.count) return {ok:false, reason:"rows", G};
+  const {gray,w:GW,h:GH}=G;
+  const fastFill=(b,J,ox,oy)=>{ const rad=b.r*0.62, sp=rad/2.5; let sm=0,n=0;
+    for(let dy=-rad;dy<=rad+1e-9;dy+=sp) for(let dx=-rad;dx<=rad+1e-9;dx+=sp){ if(dx*dx+dy*dy>rad*rad) continue;
+      const X=ox+dx, Y=oy+dy, u=Math.round(J[0]+J[2]*X+J[4]*Y), v=Math.round(J[1]+J[3]*X+J[5]*Y); if(u<0||v<0||u>=GW||v>=GH) continue; sm+=gray[v*GW+u]; n++; }
+    const m=n?sm/n:255, wv=interp(W,b.x,b.y), kv=interp(B,b.x,b.y); return Math.max(0,Math.min(1,(wv-m)/Math.max(20,wv-kv))); };
+  const jac=b=>{ const p=applyH(H,b.x,b.y), px=applyH(H,b.x+1,b.y), py=applyH(H,b.x,b.y+1); return [p[0],p[1],px[0]-p[0],px[1]-p[1],py[0]-p[0],py[1]-p[1]]; };
+  const settle=(group,maxX,maxY)=>{ const Js=group.map(jac); let best=null;
+    const tryAt=(ox,oy)=>{ if(Math.abs(ox)>maxX+1e-9||Math.abs(oy)>maxY+1e-9) return; let m=0; for(let i=0;i<group.length;i++){ const f=fastFill(group[i],Js[i],ox,oy); if(f>m) m=f; }
+      const v=m-0.03*Math.hypot(ox,oy); if(!best||v>best.v) best={v,ox,oy}; };
+    for(let oy=-maxY;oy<=maxY+1e-9;oy+=1.2) for(let ox=-maxX;ox<=maxX+1e-9;ox+=1.2) tryAt(ox,oy);
+    const c0=best; for(let oy=-0.6;oy<=0.6+1e-9;oy+=0.3) for(let ox=-0.6;ox<=0.6+1e-9;ox+=0.3) tryAt(c0.ox+ox,c0.oy+oy);
+    if(best.ox||best.oy) group.forEach(b=>{ b.x+=best.ox; b.y+=best.oy; }); return group; };
+  const pick=scores=>{ const idx=scores.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]); const [t,ti]=idx[0], s2=idx[1]?idx[1][0]:0;
+    if(t>=0.42){ if(s2>=0.42 && s2>t*0.72) return -2; return ti; } if(t>=0.26 && t-s2>=0.18) return ti; return -1; };
+  const fill=b=>dark(b.x,b.y,b.r*0.62);
+  const rows=runs.map((r,i)=>{ const q=code.firstQ+i; return {q, y:r.c, opts:[...Array(nOf(ex,q)).keys()].map(o=>({x:embX(ex,EMB.bx[o]), y:r.c, r:EMB.br}))}; });
+  rows.forEach(R=>settle(R.opts,2.4,1.4));
+  const qScores=rows.map(R=>R.opts.map(fill)), answers=qScores.map(pick);
+  const out={ok:true, emb:true, page:code.page, form:code.form, firstQ:code.firstQ, count:code.count, rows, answers, qScores, id:"", idRaw:"", idCands:[], idUnsure:false, idNote:"", H, G, L:{emb:true, rows, id:null}};
+  if(code.page===0){
+    const idL=[...Array(ex.idDigits).keys()].map(c=>[...Array(10).keys()].map(d=>({x:embIdX(ex,c), y:EMB.idY0+d*EMB.idDY, r:EMB.idR})));
+    idL.forEach(col=>settle(col,1.8,2.5));
+    const idScores=idL.map(col=>col.map(fill)), digits=idScores.map(sc=>{ const p=pick(sc); return p>=0?String(p):"?"; });
+    const idr=idResolve(digits.join(""), idScores);
+    Object.assign(out,{id:idr.id, idRaw:digits.join(""), idCands:idr.cands, idUnsure:idr.unsure, idNote:idr.note}); out.L.id=idL;
+  }
+  if(answers.filter(a=>a<0).length>=Math.max(3,code.count*0.6)) return {ok:false, reason:"unclear", G};
+  return out;
+};
+/* one student's pages, collected photo by photo until every question has been read */
+const Emb = {
+  S:null,
+  reset(){ this.S=null; },
+  /* returns {err} or {done, page, left} */
+  ingest(ex, res){
+    let S=this.S; if(S && S.ex!==ex.id) S=this.S=null;
+    if(res.page===0){
+      if(S && S.id && S.id===res.id && S.form===res.form){ /* the same student's first page again: keep the other pages */ }
+      else { S=this.S={ex:ex.id, form:res.form, id:res.id, idCands:res.idCands, idUnsure:res.idUnsure, idNote:res.idNote, answers:Array(ex.nq).fill(null), pages:{}}; }
+      Object.assign(S,{id:res.id, idCands:res.idCands, idUnsure:res.idUnsure, idNote:res.idNote});
+    } else {
+      if(!S) return {err:"صوّر الصفحة الأولى للطالب أول (الصفحة اللي فيها رقمه)."};
+      if(S.form!==res.form) return {err:"هذي الصفحة من نموذج غير نموذج الصفحة الأولى. تأكد إنها لنفس الطالب."};
+    }
+    res.rows.forEach((R,i)=>{ S.answers[R.q]=res.answers[i]; });
+    S.pages[res.page]={canvas:res.G.canvas, H:res.H, L:res.L};
+    const left=S.answers.map((a,i)=>a===null?i:-1).filter(i=>i>=0);
+    return {done:!left.length, page:res.page, left};
+  },
+  review(ex){ const S=this.S, pages=Object.keys(S.pages).map(Number).sort((a,b)=>a-b).map(p=>S.pages[p]);
+    return {emb:true, answers:S.answers.map(a=>a===null?-1:a), id:S.id, idCands:S.idCands, idUnsure:S.idUnsure, idNote:S.idNote, form:S.form, formBad:false,
+      flags:S.answers.filter(a=>a===null||a<0).length, pages}; },
+  /* where the bubbles of each row sit on the stacked straightened picture (page s, row y in mm) */
+  rowsOf(R){ const out=[]; R.pages.forEach((p,s)=>p.L.rows.forEach(r=>out.push([s,r.q,Math.round(r.y*10)/10]))); return out; }
+};
 function orderClockwise(q){
   const cx=q.reduce((s,p)=>s+p.cx,0)/4, cy=q.reduce((s,p)=>s+p.cy,0)/4;
   const s=[...q].sort((a,b)=>Math.atan2(a.cy-cy,a.cx-cx)-Math.atan2(b.cy-cy,b.cx-cx)); // clockwise in image coords (y down)
@@ -653,7 +768,7 @@ function parseRosterRows(rows){
 }
 function examHTML(){
   const ex=UI.exam;
-  const tabs=[["key","المفتاح"],["sheet","ورقة الإجابة"],["scan","التصحيح"],["results","النتائج"],["analysis","تحليل الأسئلة"],["settings","الإعدادات"]];
+  const tabs=[["key","المفتاح"],["sheet",ex.emb?"أوراق الأسئلة":"ورقة الإجابة"],["scan","التصحيح"],["results","النتائج"],["analysis","تحليل الأسئلة"],["settings","الإعدادات"]];
   return `<header class="top"><div><h1>${esc(ex.name)}</h1><div class="sub">${ex.subject?esc(ex.subject)+" • ":""}${ex.nq} سؤال • الدرجة ${totalOf(ex)} • ${ex.nopt} خيارات${tfCount(ex)?` • ${tfCount(ex)} صح وخطأ`:""} • ${ex.nforms} ${ex.nforms>1?"نماذج":"نموذج"}</div></div><div class="row"><button class="btn" id="toPhone">فتح على الجوال</button><button class="btn" id="back">كل الاختبارات</button></div></header>
   <nav class="tabs">${tabs.map(([k,t])=>`<button class="tab ${UI.tab===k?"on":""}" data-tab="${k}">${t}</button>`).join("")}</nav>
   <section id="panel">${({key:keyHTML,sheet:sheetHTML,scan:scanHTML,results:resultsHTML,analysis:analysisHTML,settings:settingsHTML})[UI.tab]()}</section>`;
@@ -682,8 +797,17 @@ function keyHTML(){
     <div class="row" style="margin-top:14px"><button class="btn" id="dlKey">تحميل نموذج الإجابة (PDF)</button><span class="small muted">صفحة لكل نموذج، الإجابات الصحيحة مظللة ودرجة كل سؤال</span></div></div>`;
 }
 function sheetHTML(){
-  const n=UI.perPage||1;
-  return `<div class="card"><h2>ورقة الإجابة</h2>
+  const n=UI.perPage||1, ex=UI.exam;
+  const mode=ex.bank?`<div class="card"><h2>طريقة الإجابة</h2>${WordX.modeCards(ex.emb?"emb":"sheet")}${ex.results.length?'<p class="small muted" style="margin-top:8px">تغيير الطريقة ما يأثر على النتائج المحفوظة، بس لازم تطبع أوراق الطريقة الجديدة.</p>':""}</div>`:"";
+  if(ex.emb) return mode+`<div class="card"><h2>أوراق الأسئلة بالدوائر</h2>
+    <p class="small muted">كل سؤال تحته سطر «الإجابة» فيه دوائر الخيارات، والطالب يظلل رقمه في الصفحة الأولى. ما يحتاج ورقة إجابة.</p>
+    <ul class="small" style="margin:6px 0 10px;padding-inline-start:20px;line-height:1.9">
+      <li>اطبع من زر «أوراق الأسئلة (PDF)» بالمقياس 100%. لا تطبع نسخة Word، لأن أماكن الدوائر تتغير فيها.</li>
+      <li>في التصحيح صوّر الصفحة الأولى للطالب (فيها رقمه)، وبعدها صفحاته الباقية بالترتيب. تنحفظ الدرجة لما تنقرأ كل الأسئلة.</li>
+      <li>كل صفحة لازم تظهر مربعاتها السوداء الأربعة في الصورة.</li></ul>
+    <details ${WordX.hdr(ex).grade?"":"open"}><summary class="small"><b>بيانات رأس الورقة</b></summary>${WordX.hdrFields(WordX.hdr(ex),"data-hdr")}</details>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="dlExamPdf">أوراق الأسئلة (PDF)</button><button class="btn" id="dlKey">نموذج الإجابة (PDF)</button><button class="btn ghost" id="dlWord">نسخة Word للتعديل (بدون دوائر)</button></div></div>`;
+  return mode+`<div class="card"><h2>ورقة الإجابة</h2>
     <p class="small muted">ورقة وحدة تصلح لكل النماذج: الطالب يظلل رقمه ورمز نموذجه. ملف PDF بجودة طباعة عالية على مقاس A4، اطبعه بالأبيض والأسود بحجمه الفعلي (100%) بدون «ملاءمة للصفحة».</p>
     <div class="row" style="margin:6px 0 4px"><span class="small muted">عدد النماذج في الصفحة:</span>
       <div class="seg" role="group" aria-label="عدد النماذج في الصفحة"><button data-pp="1" class="${n===1?"on":""}">نموذج واحد</button><button data-pp="2" class="${n===2?"on":""}">نموذجين</button></div></div>
@@ -770,6 +894,7 @@ function scanHTML(){
     <div class="row" style="margin-top:10px;justify-content:center"><label class="btn" for="many">تحميل صور الأوراق</label><input type="file" id="many" accept="image/*" multiple style="display:none">
     <label class="btn" for="shot">تصوير ورقة</label><input type="file" id="shot" accept="image/*" capture="environment" style="display:none">
     <button class="btn ghost" id="manual">إدخال يدوي بدون صورة</button></div>
+    ${ex.emb?`<div class="note small" style="margin-top:12px">هذا الاختبار بالتظليل تحت كل سؤال: صوّر <b>الصفحة الأولى</b> للطالب (فيها رقمه) وبعدها صفحاته الباقية. ${Emb.S&&Emb.S.ex===ex.id?`<br><b>فيه طالب صفحاته ناقصة:</b> ${esc(sName(Emb.S.id)||Emb.S.id||"—")}، باقي ${Emb.S.answers.filter(a=>a===null).length} سؤال.`:""}</div>`:""}
     <p class="small muted" style="margin-top:12px">نصائح: حط الورقة على سطح داكن ومستوي، وخل الجوال فوقها مباشرة، وتأكد إن المربعات السوداء الأربعة ظاهرة. الورقة اللي قراءتها غير واضحة تنفتح لك للمراجعة قبل الحفظ.</p>`;
   return h+`</div>`;
 }
@@ -778,7 +903,7 @@ function reviewHTML(){
   const sc=scoreOf(ex,R.form,R.answers), name=sName(R.id);
   const exists=ex.results.find(r=>r.sid===R.id);
   return `${UI.queue.length?`<p class="small muted">باقي ${UI.queue.length} صورة بعد هذي</p>`:""}
-   ${R.canvas?'<canvas id="ovl" class="overlay"></canvas>':""}
+   ${R.pages?R.pages.map((p,s)=>`<canvas data-ov="${s}" class="overlay"></canvas>`).join(""):R.canvas?'<canvas id="ovl" class="overlay"></canvas>':""}
    <div class="row" style="justify-content:space-between;margin-bottom:8px"><div><div class="score">${sc} / ${totalOf(ex)}</div><div class="small muted">${Math.round(sc/totalOf(ex)*100)}%</div></div>
    ${R.flags?`<span class="chip warn">${R.flags} سؤال يحتاج مراجعة</span>`:'<span class="chip">قراءة واضحة</span>'}</div>
    <div class="row"><label class="f">رقم الطالب<input type="text" id="rId" class="ltr" inputmode="numeric" value="${esc(R.id)}"></label>
@@ -823,8 +948,11 @@ async function viewSheet(ex, sid){
   if(!blob) return;
   const img=await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=URL.createObjectURL(blob); }); if(!img) return;
   const c=$("#svC"); if(!c) return; c.width=img.width; c.height=img.height; const g=c.getContext("2d"); g.drawImage(img,0,0); URL.revokeObjectURL(img.src);
-  const k=img.width/210, L2=layout(ex, r.sv||1), key=ex.keys[r.form]||[]; g.lineWidth=Math.max(2,k*0.55);
+  const k=img.width/210, key=ex.keys[r.form]||[]; g.lineWidth=Math.max(2,k*0.55);
   const ring=(b,col,dash)=>{ g.strokeStyle=col; g.setLineDash(dash?[k,k*0.8]:[]); g.beginPath(); g.arc(b.x*k,b.y*k,b.r*k*1.35,0,7); g.stroke(); g.setLineDash([]); };
+  if(r.rows){ r.rows.forEach(([s,qi,y])=>{ const B=o=>({x:embX(ex,EMB.bx[o]), y:s*297+y, r:EMB.br}), a=r.ans[qi], kk=key[qi];
+      if(a>=0) ring(B(a), a===kk?"#16a34a":"#dc2626"); if(kk>=0 && a!==kk) ring(B(kk),"#16a34a",true); }); return; }
+  const L2=layout(ex, r.sv||1);
   L2.q.forEach((q,qi)=>{ const a=r.ans[qi], kk=key[qi]; if(a>=0) ring(q.opts[a], a===kk?"#16a34a":"#dc2626"); if(kk>=0 && a!==kk) ring(q.opts[kk],"#16a34a",true); });
 }
 /* change the student number of a saved result (wrong shading or misread), with the matching name shown live */
@@ -926,9 +1054,10 @@ function bind(){
   on("#toPhone","click",()=>Share.show(UI.exam));
   on("#wordFile","change",e=>{ const f=e.target.files[0]; if(f) WordX.fromFile(f); });
   on("#dlExamPdf","click",()=>WordX.openPrint(UI.exam));
+  if(UI.view==="exam" && UI.tab==="sheet") WordX.bindModeCards(document, m=>{ const ex=UI.exam; ex.emb=m==="emb"; Emb.reset(); Store.saveExam(ex); render(); toast(ex.emb?"صار التظليل تحت كل سؤال. اطبع أوراق الأسئلة الجديدة.":"رجعت ورقة الإجابة المنفصلة."); });
   document.querySelectorAll("[data-hdr]").forEach(inp=>inp.onchange=()=>WordX.setHdr(UI.exam, inp.dataset.hdr, inp.value));
   on("#dlWord","click",async()=>{ try{ await WordX.download(UI.exam); }catch(e){ toast("تعذّر تجهيز ملف Word."); } });
-  on("#back","click",()=>{UI.view="home";UI.review=null;UI.queue=[];render();});
+  on("#back","click",()=>{UI.view="home";UI.review=null;UI.queue=[];Emb.reset();render();});
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{UI.exam=Store.exams.find(e=>e.id===b.dataset.open);UI.view="exam";UI.tab="key";UI.form=0;UI.anForm=UI.exam.nforms>1?-1:0;render();});
   on("#nSubj","input",e=>{ if(/الإنجليزي|الانجليزي|english/i.test(e.target.value)) $("#nLang").value="en"; });
   on("#create","click",async()=>{
@@ -983,7 +1112,7 @@ function bind(){
   on("#shot","change",e=>startScan([...e.target.files]));
   on("#many","change",e=>startScan([...e.target.files]));
   on("#manual","click",()=>{ const ex=UI.exam; UI.review={answers:Array(ex.nq).fill(-1), id:"", form:0, flags:0}; render(); });
-  if(UI.review && UI.review.canvas && $("#ovl")) drawOverlay();
+  if(UI.review && ((UI.review.canvas && $("#ovl")) || UI.review.pages)) drawOverlay();
   on("#rId","input",e=>{ UI.review.id=toLatinDigits(e.target.value.trim()); });
   on("#rId","change",()=>{ UI.review.idUnsure=false; UI.review.idNote=""; render(); });
   document.querySelectorAll("[data-idc]").forEach(b=>b.onclick=()=>{ const R=UI.review; R.id=b.dataset.idc; R.idUnsure=false; R.idNote=""; render(); });
@@ -992,9 +1121,9 @@ function bind(){
   on("#saveRes","click",()=>{
     const ex=UI.exam, R=UI.review;
     if(!R.id || R.id.includes("?")){ toast("اكتب رقم الطالب كاملًا قبل الحفظ."); return; }
-    const rec={sid:R.id, form:R.form, ans:R.answers.map(a=>a<0?-1:a), score:scoreOf(ex,R.form,R.answers), at:Date.now()}; if(R.L&&R.L.ver===2) rec.sv=2;
+    const rec={sid:R.id, form:R.form, ans:R.answers.map(a=>a<0?-1:a), score:scoreOf(ex,R.form,R.answers), at:Date.now()}; if(R.L&&R.L.ver===2) rec.sv=2; if(R.pages) rec.rows=Emb.rowsOf(R);
     const isNew=!ex.results.some(r=>r.sid===R.id);
-    ex.results=ex.results.filter(r=>r.sid!==R.id); ex.results.push(rec); Store.saveExam(ex); Pics.save(ex,R.id,R.canvas,R.H);
+    ex.results=ex.results.filter(r=>r.sid!==R.id); ex.results.push(rec); Store.saveExam(ex); if(R.pages) Pics.saveMulti(ex,R.id,R.pages); else Pics.save(ex,R.id,R.canvas,R.H);
     if(isNew) Stats.send("sheet");
     toast(`تم حفظ ${sName(R.id)||R.id}: ${rec.score} / ${totalOf(ex)}`); nextInQueue();
   });
@@ -1027,7 +1156,16 @@ async function nextInQueue(){
   $("#panel").innerHTML=`<div class="card"><p>جاري قراءة الورقة…</p></div>`;
   await new Promise(r=>setTimeout(r,30));
   try{
-    const img=await fileToImage(file); const res=OMR.read(img, ex);
+    const img=await fileToImage(file);
+    if(ex.emb){
+      const res=OMR.readEmb(img, ex);
+      if(!res.ok){ toast(res.reason==="corners"?"ما قدرت ألقى المربعات السوداء الأربعة. صوّر الصفحة كاملة بإضاءة أوضح.":"الصفحة ما انقرت صح: صوّرها كاملة ومستوية ومن فوق."); nextInQueue(); return; }
+      const r=Emb.ingest(ex, res);
+      if(r.err){ toast(r.err); nextInQueue(); return; }
+      if(!r.done){ toast(`صفحة ${r.page+1} ✓ — باقي ${r.left.length} سؤال في الصفحات اللي بعدها`); nextInQueue(); return; }
+      UI.review=Emb.review(ex); Emb.reset(); render(); return;
+    }
+    const res=OMR.read(img, ex);
     if(!res.ok){ toast(res.reason==="unclear"?"الصورة ما انقرت صح: تأكد إن الورقة كاملة في الصورة والمربعات السوداء الأربعة ظاهرة، وصوّرها من فوق.":"ما قدرت ألقى المربعات السوداء الأربعة. صوّر الورقة كاملة (المربعات الأربعة داخل الصورة) بإضاءة أوضح."); nextInQueue(); return; }
     const flags=res.answers.filter(a=>a<0).length;
     UI.review={answers:res.answers, id:res.id, idCands:res.idCands, idUnsure:res.idUnsure, idNote:res.idNote, form:res.form<0?0:res.form, formBad:res.form<0, flags, canvas:res.G.canvas, H:res.H, L:res.L};
@@ -1035,7 +1173,15 @@ async function nextInQueue(){
   render();
 }
 function drawOverlay(){
-  const R=UI.review, src=R.canvas, c=$("#ovl"); c.width=src.width; c.height=src.height; const g=c.getContext("2d"); g.drawImage(src,0,0);
+  const R=UI.review;
+  if(R.pages){ const ex=UI.exam, key=ex.keys[R.form]||[];
+    R.pages.forEach((p,s)=>{ const c=document.querySelector(`[data-ov="${s}"]`); if(!c) return; c.width=p.canvas.width; c.height=p.canvas.height; const g=c.getContext("2d"); g.drawImage(p.canvas,0,0);
+      const sc=Math.hypot(...[0,1].map(i=>applyH(p.H,100,100)[i]-applyH(p.H,101,100)[i])); g.lineWidth=Math.max(2,sc*0.6);
+      p.L.rows.forEach(r=>{ const i=r.q, a=R.answers[i]; r.opts.forEach((b,o)=>{ const [x,y]=applyH(p.H,b.x,b.y);
+        if(o===a){ g.strokeStyle=key[i]===o?"#16a34a":"#dc2626"; g.beginPath(); g.arc(x,y,b.r*sc*1.3,0,7); g.stroke(); }
+        else if(o===key[i] && a!==o){ g.strokeStyle="#16a34a"; g.setLineDash([sc,sc*0.8]); g.beginPath(); g.arc(x,y,b.r*sc*1.3,0,7); g.stroke(); g.setLineDash([]); } }); }); });
+    return; }
+  const src=R.canvas, c=$("#ovl"); c.width=src.width; c.height=src.height; const g=c.getContext("2d"); g.drawImage(src,0,0);
   const ex=UI.exam, key=ex.keys[R.form]||[], s=Math.hypot(...[0,1].map(i=>applyH(R.H,100,100)[i]-applyH(R.H,101,100)[i]));
   g.lineWidth=Math.max(2,s*0.6);
   R.L.q.forEach((q,i)=>{ q.opts.forEach((b,o)=>{ const [x,y]=applyH(R.H,b.x,b.y); const a=R.answers[i];
@@ -1353,8 +1499,125 @@ document.querySelectorAll("[data-show]").forEach(function(x){x.classList.toggle(
 document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v>=0&&+p.dataset.f!==v)});};});
 <\/script></body></html>`;
   },
+  /* question paper with the bubbles under every question: exact A4 pages laid out in the browser, each page self-describing (see EMB) */
+  embPage(ex){
+    useLang(ex); const en=isEn(ex), h=this.hdr(ex), chem=this.chemOK(ex), tot=totalOf(ex), multi=ex.nforms>1, each=ex.ptsMode==="each", E=EMB;
+    const T=en?{dir:"ltr",lang:"en",k1:"Kingdom of Saudi Arabia",k2:"Royal Commission in Jubail — RC Schools",k3:"Al-Dafi Secondary School",score:"Score",name:"Student name:",cls:"Grade:",sec:"Section:",date:"Date:",form:"Form",teacher:"Teacher:",hj:" AH",ans:"Answer:",id:"Student ID",page:"Page",of:"of",
+        ins:["Bubble your student ID in the box beside.","Under each question, fill the bubble of the right answer on the “Answer” line.","Use a dark pencil and fill the bubble completely.","Do not mark the black squares.","True/False: T = True, F = False."]}
+      :{dir:"rtl",lang:"ar",k1:"المملكة العربية السعودية",k2:"الهيئة الملكية بالجبيل — مدارس الهيئة الملكية",k3:"ثانوية الدفي",score:"الدرجة",name:"اسم الطالب:",cls:"الصف:",sec:"الشعبة:",date:"التاريخ:",form:"نموذج",teacher:"معلم المادة:",hj:"هـ",ans:"الإجابة:",id:"رقم الطالب",page:"صفحة",of:"من",
+        ins:["ظلّل رقمك في مربع «رقم الطالب» المجاور.","تحت كل سؤال سطر «الإجابة»: ظلّل فيه دائرة الإجابة الصحيحة.","ظلّل الدائرة كاملة بقلم رصاص غامق.","لا تكتب ولا تؤشر على المربعات السوداء.","أسئلة الصح والخطأ: ص = صح، خ = خطأ."]};
+    if(!tfCount(ex)) T.ins.pop();
+    const termYear=[h.term, h.year?h.year+T.hj:""].filter(Boolean).join(" "), sub=[ex.subject, h.grade, termYear].filter(Boolean).map(esc).join(" — ");
+    const sq=(x,y,s)=>`<i class="sq" style="left:${x-s/2}mm;top:${y-s/2}mm;width:${s}mm;height:${s}mm"></i>`;
+    const marks=E.fid.map(([x,y])=>sq(x,y,E.fidSize)).join("")+sq(E.orient[0],E.orient[1],E.orientSize);
+    const side=en?"left":"right", off=o=>(186-E.bx[o]-E.br).toFixed(2);
+    // page 1: header, student boxes, instructions and the ID bubbles
+    const n=ex.idDigits, ix=c=>embIdX(ex,c), bl=ix(0)-4.8, br=ix(n-1)+4.8;
+    let idb=`<div class="idb" style="left:${bl}mm;top:40mm;width:${br-bl}mm;height:70mm"></div><div class="idt" style="left:${bl}mm;width:${br-bl}mm">${T.id}</div>`;
+    for(let c=0;c<n;c++){ const x=ix(c); idb+=`<i class="wb" style="left:${x-2.6}mm"></i>`;
+      for(let d=0;d<10;d++){ const y=E.idY0+d*E.idDY; idb+=`<b class="ib" style="left:${x-E.idR}mm;top:${y-E.idR}mm;width:${2*E.idR}mm;height:${2*E.idR}mm">${d}</b>`; } }
+    for(let d=0;d<10;d++){ const y=E.idY0+d*E.idDY; [ix(0)-3.7, ix(n-1)+3.7].forEach(x=>idb+=`<span class="idd" style="left:${x-1.5}mm;top:${y-2}mm">${d}</span>`); }
+    const infoL=en?24:96;
+    const page1=`${marks}<header class="hd"><div class="hr">${T.k1}<br>${T.k2}<br>${T.k3}</div><div class="hc"><h1>${esc(ex.name)}</h1>${sub?`<div class="sub">${sub}</div>`:""}${multi?`<span class="pill">${T.form} (%F%)</span>`:""}</div><div class="hl">${h.chapter?`<div>${esc(h.chapter)}</div>`:""}${h.unit?`<div>${esc(h.unit)}</div>`:""}<div>${T.score}: ...... / ${tot}</div></div></header>
+      ${idb}<div class="inf" style="left:${infoL}mm"><div class="bx">${T.name}</div><div class="two"><div class="bx">${T.cls}</div><div class="bx">${T.sec}</div></div><div class="bx">${T.date} ${en?"":`<span class="dt">/ &nbsp; / ${esc(h.year||"")}هـ</span>`}</div>
+      <ul class="ins">${T.ins.map(t=>`<li>${t}</li>`).join("")}</ul></div>`;
+    const pageN=`${marks}<div class="mini">${esc(ex.name)}${multi?` — ${T.form} (%F%)`:""}</div>`;
+    const forms=[];
+    for(let f=0;f<ex.nforms;f++){ const fm=ex.forms[f];
+      const qs=fm.q.map((qi,pos)=>{ const q=ex.bank[qi], tf=isTF(ex,pos), opts=fm.o[pos].map(k=>q.opts[k]), cols=this.optCols(opts);
+        const bub=[...Array(nOf(ex,pos)).keys()].map(o=>`<b class="bb" style="${side}:${off(o)}mm">${lab(ex,pos,o)}</b>`).join("");
+        return `<li class="q" data-pos="${pos}"><div class="qh"><span class="n">${pos+1}</span><div class="st">${this.cleanHtml(q.stem,chem,!en)}${each?` <span class="pt">${esc(this.ptsWord(qpt(ex,pos),en))}</span>`:""}${tf?` <span class="tfh">(${en?"True / False":"صح أم خطأ"})</span>`:""}</div></div>
+          ${tf?"":`<div class="opts" style="grid-template-columns:repeat(${cols},1fr)">${opts.map((o,k)=>`<div class="op"><b class="l">${lab(ex,pos,k)})</b><span class="ot">${this.cleanHtml(o.html,chem,!en)}</span></div>`).join("")}</div>`}
+          <div class="ar"><span class="al">${T.ans}</span><i class="mk" style="${side}:${(186-E.mx-E.ms/2).toFixed(2)}mm"></i>${bub}</div></li>`; }).join("");
+      forms.push(`<div class="src" data-f="${f}"><template class="t1">${page1.replace(/%F%/g,FORM_LET[f])}</template><template class="tn">${pageN.replace(/%F%/g,FORM_LET[f])}</template><ol class="qs">${qs}</ol></div>`);
+    }
+    const cfg={top1:E.top1, top:E.top, bottom:E.bottom, bitY:E.bitY, bitS:E.bitS, page:T.page, of:T.of, teacher:h.teacher?T.teacher+" "+h.teacher:""};
+    const tabs = multi ? `<div class="seg"><button class="on" data-show="-1">${en?"All forms":"كل النماذج"}</button>${[...Array(ex.nforms).keys()].map(f=>`<button data-show="${f}">${T.form} ${FORM_LET[f]}</button>`).join("")}</div>` : "";
+    return `<!DOCTYPE html><html lang="${T.lang}" dir="${T.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc((en?"Exam - ":"أسئلة ")+ex.name)}</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--b:#2346D6;--ink:#16213A;--muted:#5E6780;--ln:#CBD3E4}
+*{box-sizing:border-box}
+html,body{margin:0;background:#E9EDF5;color:var(--ink);font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:10px 16px;background:#fff;border-bottom:1px solid var(--ln);font-size:14px}
+.bar .go{font:inherit;font-weight:700;background:var(--b);color:#fff;border:0;border-radius:10px;padding:9px 18px;cursor:pointer}
+.bar .hint{color:var(--muted);font-size:12.5px;flex-basis:100%;text-align:center}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{font:inherit;font-size:13px;border:1px solid var(--ln);background:#fff;border-radius:8px;padding:5px 10px;cursor:pointer}.seg button.on{background:var(--b);border-color:var(--b);color:#fff}
+.src{position:absolute;left:-9999px;top:0;width:162mm}
+.ep{position:relative;width:210mm;height:297mm;margin:14px auto;background:#fff;overflow:hidden;box-shadow:0 2px 10px rgba(20,30,60,.12)}
+.sq{position:absolute;background:#000;display:block}
+.hd{position:absolute;left:24mm;width:162mm;top:20mm;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;padding-bottom:4px;border-bottom:2px solid var(--b);font-size:8.6pt;font-weight:600;line-height:1.5}
+.hc{text-align:center}.hl{justify-self:end}
+.hc h1{margin:0;color:var(--b);font-size:14.5pt;font-weight:700;line-height:1.3}.hc .sub{font-size:8.6pt}
+.pill{display:inline-block;margin-top:2px;background:var(--b);color:#fff;border-radius:999px;padding:0 16px;font-size:10.5pt;font-weight:700}
+.idb{position:absolute;border:1px solid #99a5a5;border-radius:2.5mm}
+.idt{position:absolute;top:41mm;text-align:center;font-size:9pt;font-weight:700}
+.wb{position:absolute;top:47mm;width:5.2mm;height:5.6mm;border:.25mm solid #777;display:block}
+.ib{position:absolute;border:.25mm solid #777;border-radius:50%;display:grid;place-items:center;font-size:6pt;font-weight:500;color:#8a9190;line-height:1;background:#fff}
+.idd{position:absolute;width:3mm;text-align:center;font-size:7.5pt;font-weight:700;line-height:4mm}
+.inf{position:absolute;top:40mm;width:90mm;display:flex;flex-direction:column;gap:2mm}
+.bx{border:1px solid var(--ln);border-radius:6px;padding:3px 8px;font-size:9pt;font-weight:600;min-height:7.5mm}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:2mm}.dt{margin-inline-start:12px}
+.ins{margin:1mm 0 0;padding-inline-start:4.5mm;font-size:8.4pt;line-height:1.55;font-weight:500}
+.mini{position:absolute;left:34mm;width:142mm;top:18.6mm;text-align:center;font-size:8pt;font-weight:600;color:var(--muted)}
+.col{position:absolute;left:24mm;width:162mm;margin:0;padding:0;list-style:none}
+.qs{list-style:none;margin:0;padding:0}
+.q{padding:1.6mm 0 1.6mm;border-bottom:1px solid #E6EAF2}
+.qh{display:flex;gap:7px;align-items:flex-start}
+.n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--b);color:#fff;display:grid;place-items:center;font-size:8.6pt;font-weight:700;margin-top:1px}
+.st{font-size:10.4pt;font-weight:600;line-height:1.55}
+.st img,.ot img{max-height:40mm;max-width:100%;vertical-align:middle}
+.pt{display:inline-block;font-size:8pt;font-weight:600;color:var(--b);border:1px solid var(--b);border-radius:6px;padding:0 6px;margin-inline-start:4px}
+.tfh{font-size:8.6pt;color:var(--muted);font-weight:600}
+.opts{display:grid;gap:4px 10px;margin:1px 0 0;padding-inline-start:27px}
+.op{display:flex;align-items:baseline;gap:6px;font-size:10pt;line-height:1.5}
+.l{flex:none;color:var(--b)}
+sub,sup{font-size:68%;line-height:0}
+.ar{position:relative;height:8.6mm;margin-top:1.2mm;background:#F4F6FA;border-radius:2mm}
+.al{position:absolute;${side}:2mm;top:0;bottom:0;display:flex;align-items:center;font-size:8.6pt;font-weight:700;color:var(--b)}
+.mk{position:absolute;top:calc(50% - ${E.ms/2}mm);width:${E.ms}mm;height:${E.ms}mm;background:#000;display:block}
+.bb{position:absolute;top:calc(50% - ${E.br}mm);width:${2*E.br}mm;height:${2*E.br}mm;border:.3mm solid #555;border-radius:50%;display:grid;place-items:center;font-size:8pt;font-weight:500;color:#9aa1a0;background:#fff;line-height:1}
+.pn{position:absolute;left:24mm;width:162mm;top:278.5mm;display:flex;justify-content:space-between;font-size:8.4pt;font-weight:700;color:var(--b)}
+@page{size:A4;margin:0}
+@media print{html,body{background:#fff}.bar{display:none}.ep{margin:0;box-shadow:none;break-after:page;page-break-after:always}.ep:last-of-type{break-after:auto;page-break-after:auto}.ep.hide{display:none}}
+@media screen{.ep.hide{display:none}}
+@media screen and (max-width:800px){.ep{zoom:.47}}
+</style></head><body>
+<div class="bar"><button class="go" onclick="print()">${en?"Print / Save as PDF":"طباعة / حفظ PDF"}</button>${tabs}
+<div class="hint">${en?"Print at 100% scale on A4. Bubbles are read from the printed page — print this file, not a Word copy.":"اطبع على A4 بالمقياس 100%. الدوائر تنقرأ من هذي الصفحات بالضبط، فاطبع هذا الملف نفسه وليس نسخة Word."}</div></div>
+${forms.join("")}
+<script>
+var C=${JSON.stringify(cfg)};
+function bits(a,c,f,p){var d=[];function put(v,n){for(var i=n-1;i>=0;i--)d.push((v>>i)&1);}put(a,6);put(c,5);put(f,3);put(p,3);var x=0;d.forEach(function(b){x^=b;});return [1].concat(d,[x,1]);}
+function build(){
+  document.querySelectorAll(".src").forEach(function(src){
+    var f=+src.dataset.f, items=[].slice.call(src.querySelectorAll("li.q")), pages=[], cur=null, col=null;
+    function newPage(){ var p=document.createElement("div"); p.className="ep"; p.dataset.f=f;
+      p.appendChild(src.querySelector(pages.length?".tn":".t1").content.cloneNode(true));
+      col=document.createElement("ol"); col.className="col"; col.style.top=(pages.length?C.top:C.top1)+"mm"; p.appendChild(col);
+      src.parentNode.insertBefore(p,src); cur={el:p,first:-1,count:0}; pages.push(cur); }
+    newPage();
+    items.forEach(function(li){ col.appendChild(li);
+      var r=cur.el.getBoundingClientRect(), k=r.width/210, bot=(li.getBoundingClientRect().bottom-r.top)/k;
+      if((bot>C.bottom||cur.count>=31)&&cur.count>0){ newPage(); col.appendChild(li); }
+      if(cur.first<0) cur.first=+li.dataset.pos; cur.count++; });
+    pages.forEach(function(P,i){ var b=bits(P.first,P.count,f,i), s="";
+      for(var j=0;j<20;j++) if(b[j]) s+='<i class="sq" style="left:'+(34+j*7-C.bitS/2)+'mm;top:'+(C.bitY-C.bitS/2)+'mm;width:'+C.bitS+'mm;height:'+C.bitS+'mm"></i>';
+      P.el.insertAdjacentHTML("beforeend", s+'<div class="pn"><span>'+C.page+' '+(i+1)+' '+C.of+' '+pages.length+'</span><span>'+C.teacher.replace(/[<>&]/g,"")+'</span></div>'); });
+    src.remove();
+  });
+  document.body.dataset.ready="1";
+}
+var imgs=[].slice.call(document.querySelectorAll(".src img"));
+Promise.all([(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve())].concat(imgs.map(function(im){return im.complete?0:new Promise(function(r){im.onload=im.onerror=r;});}))).then(build);
+document.querySelectorAll("[data-show]").forEach(function(b){b.onclick=function(){var v=+b.dataset.show;
+document.querySelectorAll("[data-show]").forEach(function(x){x.classList.toggle("on",x===b)});
+document.querySelectorAll(".ep").forEach(function(p){p.classList.toggle("hide",v>=0&&+p.dataset.f!==v)});};});
+<\/script></body></html>`;
+  },
   openPrint(ex, win){
-    const url=URL.createObjectURL(new Blob([this.examPage(ex)],{type:"text/html;charset=utf-8"}));
+    const url=URL.createObjectURL(new Blob([ex.emb?this.embPage(ex):this.examPage(ex)],{type:"text/html;charset=utf-8"}));
     const w = win || window.open(url,"_blank");
     if(win) win.location.href=url;
     if(!w){ toast("المتصفح منع فتح نافذة جديدة. اسمح بالنوافذ المنبثقة وجرّب مرة ثانية."); return; }
@@ -1467,6 +1730,20 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
     UI.wordDraft={Q, name:file.name.replace(/\.docx$/i,""), en};
     this.preview();
   },
+  /* the two ways of answering, each with a small picture of what the student gets */
+  MODE_SVG:{
+    sheet:`<svg viewBox="0 0 150 100" aria-hidden="true"><rect x="6" y="6" width="62" height="88" rx="3" fill="#fff" stroke="#9aa6c2"/><rect x="12" y="13" width="44" height="4" rx="2" fill="#2346D6"/>${[26,44,62,80].map(y=>`<rect x="12" y="${y}" width="50" height="3" rx="1.5" fill="#c3cadb"/><rect x="18" y="${y+6}" width="36" height="2.4" rx="1.2" fill="#dde2ec"/>`).join("")}
+      <rect x="80" y="6" width="64" height="88" rx="3" fill="#fff" stroke="#9aa6c2"/><rect x="80" y="6" width="5" height="5" fill="#111"/><rect x="139" y="6" width="5" height="5" fill="#111"/><rect x="80" y="89" width="5" height="5" fill="#111"/><rect x="139" y="89" width="5" height="5" fill="#111"/>
+      ${[0,1,2,3,4,5,6,7].map(r=>[0,1,2,3].map(c=>`<circle cx="${96+c*11}" cy="${22+r*9}" r="3.3" fill="${(r*3+c)%4===1?"#16213A":"#fff"}" stroke="#7d8798" stroke-width=".8"/>`).join("")).join("")}</svg>`,
+    emb:`<svg viewBox="0 0 150 100" aria-hidden="true"><rect x="20" y="4" width="110" height="92" rx="3" fill="#fff" stroke="#9aa6c2"/><rect x="20" y="4" width="6" height="6" fill="#111"/><rect x="124" y="4" width="6" height="6" fill="#111"/><rect x="20" y="90" width="6" height="6" fill="#111"/><rect x="124" y="90" width="6" height="6" fill="#111"/>
+      ${[14,50].map((y,i)=>`<circle cx="114" cy="${y+2}" r="3" fill="#2346D6"/><rect x="40" y="${y}" width="68" height="3.4" rx="1.7" fill="#c3cadb"/><rect x="58" y="${y+7}" width="50" height="2.4" rx="1.2" fill="#dde2ec"/><rect x="58" y="${y+12}" width="50" height="2.4" rx="1.2" fill="#dde2ec"/>
+        <rect x="30" y="${y+18}" width="90" height="12" rx="3" fill="#EEF2FF"/><rect x="123" y="${y+22}" width="4" height="4" fill="#111"/>${[0,1,2,3].map(c=>`<circle cx="${100-c*12}" cy="${y+24}" r="4" fill="${c===(i?2:1)?"#16213A":"#fff"}" stroke="#7d8798" stroke-width=".8"/>`).join("")}`).join("")}</svg>`},
+  modeCards(cur){
+    const c=(m,t,d)=>`<button type="button" class="modec ${cur===m?"on":""}" data-mode="${m}" aria-pressed="${cur===m}">${this.MODE_SVG[m]}<b>${t}</b><span class="small muted">${d}</span></button>`;
+    return `<div class="modes">${c("sheet","ورقة إجابة منفصلة","الطريقة المعتادة: أوراق الأسئلة، وورقة إجابة واحدة يظلل فيها الطالب كل الإجابات.")}
+      ${c("emb","التظليل تحت كل سؤال","الدوائر في ورقة الأسئلة نفسها تحت كل سؤال، بدون ورقة إجابة. تصوّر كل صفحة من صفحات الطالب.")}</div>`;
+  },
+  bindModeCards(root, cb){ root.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{ root.querySelectorAll("[data-mode]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",x===b); }); cb(b.dataset.mode); }); },
   preview(){
     const W=UI.wordDraft, Q=W.Q, bad=Q.map((q,i)=>q.warn.length?`<li>سؤال ${i+1}: ${q.warn.join("، ")}</li>`:"").join("");
     const nopt=Math.max(3,Math.min(4,Math.max(...Q.map(q=>q.opts.length))));
@@ -1481,21 +1758,23 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
       <div class="row" style="margin-top:10px;gap:16px"><label class="small"><input type="checkbox" id="wSQ" checked> تغيير ترتيب الأسئلة</label>
         <label class="small"><input type="checkbox" id="wSO" checked> تغيير ترتيب الخيارات</label></div>
       <p class="small muted">النموذج ${W.en?"A":"أ"} بنفس ترتيب ملفك، والباقي بترتيب مختلف. خيارات مثل «جميع ما سبق» تبقى في مكانها.</p>
+      <div style="margin-top:10px"><b class="small">طريقة الإجابة</b>${this.modeCards(W.mode||"sheet")}</div>
       <details open style="margin-top:6px"><summary class="small"><b>بيانات رأس ورقة الأسئلة</b></summary>${this.hdrFields(this.hdr(null),"data-wh")}</details>
       <details class="small"><summary>معاينة أول 3 أسئلة</summary>${Q.slice(0,3).map((q,i)=>`<div style="margin:8px 0"><b>${i+1}) ${esc(q.text)}</b><br>${q.tf?`<span style="color:var(--good);font-weight:700">${q.ans>=0?(W.en?TF_WORD_EN:TF_WORD_AR)[q.ans]:"—"}</span> <span class="muted">(صح وخطأ)</span>`:q.opts.map((o,k)=>`<span style="${k===q.ans?"color:var(--good);font-weight:700":""}">${(W.en?LET_EN:LET_AR)[k]}) ${esc(o.text)}</span>`).join("<br>")}</div>`).join("")}</details>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="wGo">إنشاء الاختبار والنماذج</button><button class="btn" id="wNo">إلغاء</button></div></div></div>`;
     $("#wNo").onclick=()=>{L.innerHTML=""; UI.wordDraft=null;};
+    this.bindModeCards(L, m=>{ W.mode=m; });
     $("#wGo").onclick=async()=>{
       const win=window.open("","_blank");   // opened now, while the click still counts, and filled once the exam is ready
       const ex=newExam({name:$("#wName").value.trim()||W.name, subject:$("#wSubj").value.trim(), lang:W.en?"en":"ar", nq:Q.length, nopt, nforms:+$("#wF").value, idDigits:10});
       document.querySelectorAll("[data-wh]").forEach(inp=>this.setHdr(ex, inp.dataset.wh, inp.value));
       ex.bank=Q.map(q=>({stem:q.stem, text:q.text, ans:q.ans, tf:!!q.tf, opts:q.opts.map(o=>({html:o.html, text:o.text, fixed:o.fixed}))}));
-      ex.seed=Math.floor(Math.random()*1e9); ex.shufQ=$("#wSQ").checked; ex.shufO=$("#wSO").checked;
+      ex.seed=Math.floor(Math.random()*1e9); ex.shufQ=$("#wSQ").checked; ex.shufO=$("#wSO").checked; ex.emb=W.mode==="emb";
       this.buildForms(ex); fixKeys(ex);
       Store.exams.push(ex); Store.saveExam(ex); Stats.send("exam"); L.innerHTML=""; UI.wordDraft=null;
       UI.exam=ex; UI.view="exam"; UI.tab="key"; UI.form=0; UI.anForm=ex.nforms>1?-1:0; render();
       UI.tab="sheet"; render();
-      try{ this.openPrint(ex, win); toast("انفتحت أوراق الأسئلة في صفحة جديدة، اطبعها أو احفظها PDF. نسخة Word وورقة الإجابة هنا."); }
+      try{ this.openPrint(ex, win); toast(ex.emb?"انفتحت أوراق الأسئلة بدوائرها في صفحة جديدة، اطبعها أو احفظها PDF. ما تحتاج ورقة إجابة.":"انفتحت أوراق الأسئلة في صفحة جديدة، اطبعها أو احفظها PDF. نسخة Word وورقة الإجابة هنا."); }
       catch(e){ if(win) win.close(); toast("انحفظ الاختبار، بس تعذّر فتح أوراق الأسئلة. جرّب الزر من تبويب ورقة الإجابة."); }
     };
   }
@@ -1505,7 +1784,7 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
 const Share = {
   pack(ex){
     const k=ex.keys.slice(0,ex.nforms).map(a=>a.map(v=>v<0?"-":String(v)).join(""));
-    const o={v:1,sv:ex.sv===2?2:undefined,lm:ex.lowMarks?1:0,id:ex.id,n:ex.name,s:ex.subject||"",l:ex.lang||"ar",q:ex.nq,o:ex.nopt,f:ex.nforms,d:ex.idDigits,k,pm:ex.ptsMode,ps:ex.ptsSame};
+    const o={v:1,em:ex.emb?1:undefined,sv:ex.sv===2?2:undefined,lm:ex.lowMarks?1:0,id:ex.id,n:ex.name,s:ex.subject||"",l:ex.lang||"ar",q:ex.nq,o:ex.nopt,f:ex.nforms,d:ex.idDigits,k,pm:ex.ptsMode,ps:ex.ptsSame};
     if(ex.ptsMode==="each") o.pq=ex.qpts;
     if(tfCount(ex)) o.t=ex.tf.map(t=>t?1:0).join("");
     const b=new TextEncoder().encode(JSON.stringify(o)); let bin=""; b.forEach(c=>bin+=String.fromCharCode(c));
@@ -1514,7 +1793,7 @@ const Share = {
   unpack(str){
     const b=atob(str.replace(/-/g,"+").replace(/_/g,"/")); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
     const o=JSON.parse(new TextDecoder().decode(u)); if(o.v!==1) throw 0;
-    const ex={id:o.id,lowMarks:!!o.lm,sv:o.sv===2?2:undefined,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),tf:[...(o.t||"")].map(c=>c==="1"),
+    const ex={id:o.id,emb:!!o.em,lowMarks:!!o.lm,sv:o.sv===2?2:undefined,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),tf:[...(o.t||"")].map(c=>c==="1"),
       keys:o.k.map(r=>[...r].map(c=>c==="-"?-1:+c))};
     fixKeys(ex); return ex;
   },
@@ -1536,7 +1815,7 @@ const Share = {
     history.replaceState(null,"",location.pathname);
     let ex; try{ ex=this.unpack(m[1]); }catch(e){ toast("الرابط غير صالح أو ناقص."); return false; }
     const old=Store.exams.find(e=>e.id===ex.id);
-    if(old){ Object.assign(old,{lowMarks:ex.lowMarks,sv:ex.sv,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,tf:ex.tf,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
+    if(old){ Object.assign(old,{emb:ex.emb,lowMarks:ex.lowMarks,sv:ex.sv,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,tf:ex.tf,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
       fixKeys(old); rescore(old); ex=old; toast("تم تحديث الاختبار من الرابط"); }
     else { Store.exams.push(ex); toast("تمت إضافة الاختبار «"+ex.name+"»"); }
     Store.saveExam(ex); UI.exam=ex; UI.view="exam"; UI.tab="scan"; UI.form=0; UI.anForm=ex.nforms>1?-1:0;
@@ -1658,6 +1937,7 @@ const Live = {
     const v=$("#camV"); if(!v||!this.stream) return;
     if(!v.videoWidth){ this.loop(); return; }
     const ex=UI.exam; let res=null;
+    if(ex.emb) return this.tickEmb(v, ex);
     try{ res=OMR.read(v, ex, 1280); }catch(e){ res=null; }
     const cam=$("#cam"); if(cam) cam.classList.toggle("found", !!(res&&res.ok));
     if(!res||!res.ok){
@@ -1693,6 +1973,37 @@ const Live = {
     UI.fromLive=true; UI.queue=[];
     UI.review={answers:R.answers, id:R.id, idCands:R.idCands, idUnsure:R.idUnsure, idNote:R.idNote, form:R.form<0?0:R.form, formBad:ex.nforms>1&&R.form<0, flags:R.answers.filter(a=>a<0).length, canvas:R.G.canvas, H:R.H, L:R.L};
     render(); toast("القراءة تحتاج مراجعة، صحّحها واحفظ وترجع الكاميرا");
+  },
+  /* bubbles-under-questions exams: page after page of one student, saved when every question has been read */
+  tickEmb(v, ex){
+    let res=null; try{ res=OMR.readEmb(v, ex, 1280); }catch(e){ res=null; }
+    const cam=$("#cam"); if(cam) cam.classList.toggle("found", !!(res&&res.ok));
+    if(!res||!res.ok){ this.lostFrames++; this.last=null;
+      if(this.lostFrames>=3 && this.hold){ this.hold=null; this.status(Emb.S?"اقلب للصفحة اللي بعدها":"جاهز للطالب اللي بعده"); }
+      else if(this.lostFrames===12 && !this.hold) this.status("بعّد الجوال شوي: لازم الصفحة كاملة والمربعات السوداء الأربعة داخل الإطار");
+      this.loop(); return; }
+    this.lostFrames=0;
+    const pg=res.form+"|"+res.page+"|"+res.firstQ, sig=pg+"|"+res.id+"|"+res.answers.join(",");
+    if(this.hold===pg){ this.loop(); return; }
+    if(this.last!==sig){ this.last=sig; this.status("ثبّت الجوال…"); this.loop(); return; }
+    const snap=document.createElement("canvas"); snap.width=v.videoWidth; snap.height=v.videoHeight; snap.getContext("2d").drawImage(v,0,0);
+    let full=null; try{ full=OMR.readEmb(snap, ex, 2400); }catch(e){ full=null; }
+    if(full && full.ok && full.page===res.page && full.form===res.form) res=full;
+    const r=Emb.ingest(ex, res); this.hold=pg; this.last=null;
+    if(r.err){ this.status(r.err); this.loop(); return; }
+    if(navigator.vibrate) navigator.vibrate(40);
+    if(!r.done){ this.beep(); this.showRes(`صفحة ${r.page+1} ✓${res.page===0&&sName(res.id)?" • "+esc(sName(res.id)):""}`, "ok"); this.status(`اقلب للصفحة اللي بعدها (باقي ${r.left.length} سؤال)`); this.loop(); return; }
+    const R=Emb.review(ex); Emb.reset();
+    const idBad=!R.id||R.id.includes("?");
+    if(!idBad && R.flags===0 && !R.idUnsure){
+      const sc=scoreOf(ex,R.form,R.answers);
+      ex.results=ex.results.filter(x=>x.sid!==R.id);
+      ex.results.push({sid:R.id, form:R.form, ans:R.answers.slice(), score:sc, at:Date.now(), rows:Emb.rowsOf(R)}); Store.saveExam(ex); Pics.saveMulti(ex,R.id,R.pages);
+      this.saved++; this.beep(); if(navigator.vibrate) navigator.vibrate(80);
+      this.showRes(`<span class="sc">${sc} / ${totalOf(ex)}</span>${esc(sName(R.id)||R.id)}${ex.nforms>1?" • نموذج "+FORM_LET[R.form]:""}`, "ok");
+      const c=$("#camCount"); if(c) c.textContent="صُحّحت "+this.saved+" ورقة";
+      this.status("تم الحفظ ✓ — حط الصفحة الأولى للطالب اللي بعده"); this.loop(); return; }
+    this.stop(false); UI.fromLive=true; UI.queue=[]; UI.review=R; render(); toast("القراءة تحتاج مراجعة، صحّحها واحفظ وترجع الكاميرا");
   },
   beep(){ try{ if(!this.ac) return; const o=this.ac.createOscillator(), g=this.ac.createGain(); o.frequency.value=1250; g.gain.value=0.08; o.connect(g); g.connect(this.ac.destination); o.start(); o.stop(this.ac.currentTime+0.12); }catch(e){} }
 };
