@@ -96,6 +96,8 @@ th{color:var(--muted);font-weight:500;font-size:12.5px}
 .scanbox{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
 .scanbox input{display:none}
 .overlay{width:100%;max-width:520px;border-radius:10px;display:block;margin:0 auto 10px}
+.paperwarn{margin-top:8px;border:1.5px solid #d92d20;background:#fef3f2;color:#b42318;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.7}
+@media (prefers-color-scheme:dark){.paperwarn{background:#3a1512;color:#fda29b;border-color:#f97066}}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .modec{font:inherit;color:inherit;text-align:start;display:flex;flex-direction:column;gap:3px;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px;cursor:pointer}
 .modec svg{width:100%;height:auto;background:#EEF1F6;border-radius:8px;margin-bottom:4px}
@@ -297,7 +299,7 @@ function withTimeout(p, ms){ return Promise.race([p, new Promise((_,rej)=>setTim
 
 /* ====================== exam model ====================== */
 function newExam(o){
-  const ex = {id:uid(), lowMarks:true, sv:2, name:o.name||"اختبار جديد", subject:o.subject||"", lang:o.lang==="en"?"en":"ar", nq:o.nq||20, nopt:o.nopt||3, nforms:o.nforms||1, idDigits:o.idDigits||10, tf:o.tf||[], keys:[], results:[], created:Date.now()};
+  const ex = {id:uid(), paper:o.paper||paperDefault(), lowMarks:true, sv:2, name:o.name||"اختبار جديد", subject:o.subject||"", lang:o.lang==="en"?"en":"ar", nq:o.nq||20, nopt:o.nopt||3, nforms:o.nforms||1, idDigits:o.idDigits||10, tf:o.tf||[], keys:[], results:[], created:Date.now()};
   fixKeys(ex); return ex;
 }
 function fixKeys(ex){
@@ -328,6 +330,18 @@ const SHEET = {W:210, H:297, fid:[[14,14],[196,14],[196,283],[14,283]], fidSize:
 /* the two bottom squares sit at y=283 on older sheets; "lowMarks" sheets have them at y=250, inside every printer's printable area
    (also used to rescue sheets whose bottom edge was cut off: the two squares are printed again, higher, onto the answered sheets) */
 const LOW_Y=250;
+/* paper: every page is designed in A4 millimetres. On Letter paper (shorter, slightly wider) the whole page is printed
+   uniformly smaller (94%) and centred, so it fits completely; the reader maps by the four corner squares, so nothing else changes. */
+const PAPER={a4:{w:210,h:297,fmt:"a4",css:"A4"}, letter:{w:215.9,h:279.4,fmt:"letter",css:"letter"}}, PAPER_KEY="waed-grader-paper";
+function paperOf(ex){ return ex&&ex.paper==="letter"?"letter":"a4"; }
+function paperDefault(){ try{ return localStorage.getItem(PAPER_KEY)==="letter"?"letter":"a4"; }catch(e){ return "a4"; } }
+function paperRemember(p){ try{ localStorage.setItem(PAPER_KEY,p); }catch(e){} }
+function paperName(p){ return p==="letter"?"Letter":"A4"; }
+function newPdf(ex, land){ const {jsPDF}=window.jspdf; return new jsPDF({orientation:land?"landscape":"portrait", unit:"mm", format:PAPER[paperOf(ex)].fmt, compress:true}); }
+function pdfPlace(pdf, ex, data, w, h){ const P=PAPER[paperOf(ex)], land=w>h, pw=land?P.h:P.w, ph=land?P.w:P.h, k=Math.min(pw/w, ph/h, 1);
+  pdf.addImage(data, "PNG", (pw-w*k)/2, (ph-h*k)/2, w*k, h*k, undefined, "FAST"); }
+function paperWarn(){ return `<div class="paperwarn"><b>تنبيه: تأكد من نوع أوراق الطباعة في المدرسة.</b> ورق A4 طوله 29.7 سم، وورق Letter أقصر (27.9 سم). إذا اخترت مقاسًا غير الورق اللي في الطابعة ينقص آخر الصفحة، وتضيع آخر الأسئلة أو المربعات السوداء فما تنقرأ الورقة.</div>`; }
+function paperSeg(cur, attr="data-paper"){ return `<div class="row" style="align-items:center;margin-top:8px"><span class="small"><b>مقاس ورق الطباعة:</b></span><div class="seg" role="group" aria-label="مقاس ورق الطباعة"><button ${attr}="a4" class="${cur==="a4"?"on":""}">A4 (29.7 سم)</button><button ${attr}="letter" class="${cur==="letter"?"on":""}">Letter (27.9 سم)</button></div></div>${paperWarn()}`; }
 function geo(ex){ const y=ex&&ex.lowMarks?LOW_Y:283, my=Math.round((14+y)/2);
   return {fid:[[14,14],[196,14],[196,y],[14,y]], fidSize:SHEET.fidSize, orient:SHEET.orient, orientSize:SHEET.orientSize,
     white:[[14,32],[196,32],[196,y-18],[14,y-18]], low:y,
@@ -741,6 +755,7 @@ function homeHTML(){
       </div>
       <div class="row" style="margin-top:8px"><label class="f" style="flex-basis:60%">أسئلة صح وخطأ (اختياري)<input type="text" id="nTF" class="ltr" placeholder="أرقامها، مثل: 1-5 أو 1-5، 18"></label>
         <span class="small muted" style="align-self:end;padding-bottom:10px">لها في الورقة دائرتين بس (ص و خ)، وتقدر تغيّرها بعدين من مفتاح الإجابة.</span></div>
+      <div id="nPaperBox">${paperSeg(UI.newPaper||paperDefault(),"data-npaper")}</div>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="create">إنشاء الاختبار</button></div>
     </div>`;
 }
@@ -798,7 +813,8 @@ function keyHTML(){
 }
 function sheetHTML(){
   const n=UI.perPage||1, ex=UI.exam;
-  const mode=ex.bank?`<div class="card"><h2>طريقة الإجابة</h2>${WordX.modeCards(ex.emb?"emb":"sheet")}${ex.results.length?'<p class="small muted" style="margin-top:8px">تغيير الطريقة ما يأثر على النتائج المحفوظة، بس لازم تطبع أوراق الطريقة الجديدة.</p>':""}</div>`:"";
+  const paper=`<div class="card"><h2>مقاس الورق</h2><p class="small muted" style="margin:0">كل الملفات تنطبع على هذا المقاس. تغييره ما يأثر على قراءة الأوراق المطبوعة قبل.</p>${paperSeg(paperOf(ex))}</div>`;
+  const mode=paper+(ex.bank?`<div class="card"><h2>طريقة الإجابة</h2>${WordX.modeCards(ex.emb?"emb":"sheet")}${ex.results.length?'<p class="small muted" style="margin-top:8px">تغيير الطريقة ما يأثر على النتائج المحفوظة، بس لازم تطبع أوراق الطريقة الجديدة.</p>':""}</div>`:"");
   if(ex.emb) return mode+`<div class="card"><h2>أوراق الأسئلة بالدوائر</h2>
     <p class="small muted">كل سؤال تحته سطر «الإجابة» فيه دوائر الخيارات، والطالب يظلل رقمه في الصفحة الأولى. ما يحتاج ورقة إجابة.</p>
     <ul class="small" style="margin:6px 0 10px;padding-inline-start:20px;line-height:1.9">
@@ -852,8 +868,8 @@ async function downloadKeyPdf(ex){
   if(!window.jspdf){ toast("مكتبة PDF ما تحمّلت، تأكد من الاتصال."); return; }
   const miss=[...Array(ex.nforms).keys()].filter(f=>!keyComplete(ex,f));
   if(miss.length) toast("تنبيه: مفتاح "+miss.map(f=>"نموذج "+FORM_LET[f]).join("، ")+" ناقص");
-  const {jsPDF}=window.jspdf, pdf=new jsPDF({orientation:"portrait", unit:"mm", format:"a4", compress:true});
-  for(let f=0;f<ex.nforms;f++){ if(f) pdf.addPage("a4","portrait"); const cv=await renderKey(ex,f,300/25.4); pdf.addImage(cv.toDataURL("image/png"),"PNG",0,0,210,297,undefined,"FAST"); }
+  const pdf=newPdf(ex,false);
+  for(let f=0;f<ex.nforms;f++){ if(f) pdf.addPage(PAPER[paperOf(ex)].fmt,"portrait"); const cv=await renderKey(ex,f,300/25.4); pdfPlace(pdf,ex,cv.toDataURL("image/png"),210,297); }
   await DL.save({filename:"نموذج الإجابة - "+ex.name+".pdf", data:pdf.output("blob")});
 }
 /* sheet pages: one A4 portrait sheet, or two sheets side by side on A4 landscape (each = A5) */
@@ -871,16 +887,16 @@ async function sheetPage(ex, perPage, dpi, marksOnly=false){
 async function downloadMarksPdf(ex, perPage){
   if(!window.jspdf){ toast("مكتبة PDF ما تحمّلت، تأكد من الاتصال."); return; }
   const P=await sheetPage(ex, perPage, 300, true);
-  const {jsPDF}=window.jspdf, pdf=new jsPDF({orientation:P.w>P.h?"landscape":"portrait", unit:"mm", format:"a4", compress:true});
-  pdf.addImage(P.cv.toDataURL("image/png"), "PNG", 0, 0, P.w, P.h, undefined, "FAST");
+  const pdf=newPdf(ex,P.w>P.h);
+  pdfPlace(pdf, ex, P.cv.toDataURL("image/png"), P.w, P.h);
   await DL.save({filename:"المربعات البديلة - "+ex.name+(perPage===2?" (نموذجين)":"")+".pdf", data:pdf.output("blob")});
 }
 async function downloadSheetPdf(ex, perPage){
   if(!window.jspdf){ toast("مكتبة PDF ما تحمّلت، تأكد من الاتصال."); return; }
   toast("جاري تجهيز ملف PDF…");
   const P=await sheetPage(ex, perPage, 400);
-  const {jsPDF}=window.jspdf, pdf=new jsPDF({orientation:P.w>P.h?"landscape":"portrait", unit:"mm", format:"a4", compress:true});
-  pdf.addImage(P.cv.toDataURL("image/png"), "PNG", 0, 0, P.w, P.h, undefined, "FAST");
+  const pdf=newPdf(ex,P.w>P.h);
+  pdfPlace(pdf, ex, P.cv.toDataURL("image/png"), P.w, P.h);
   const blob=pdf.output("blob");
   await DL.save({filename:"ورقة إجابة - "+ex.name+(perPage===2?" (نموذجين)":"")+".pdf", data:blob});
 }
@@ -1054,6 +1070,8 @@ function bind(){
   on("#toPhone","click",()=>Share.show(UI.exam));
   on("#wordFile","change",e=>{ const f=e.target.files[0]; if(f) WordX.fromFile(f); });
   on("#dlExamPdf","click",()=>WordX.openPrint(UI.exam));
+  document.querySelectorAll("[data-paper]").forEach(b=>b.onclick=()=>{ const ex=UI.exam; ex.paper=b.dataset.paper; paperRemember(ex.paper); Store.saveExam(ex); render(); toast("مقاس الورق: "+paperName(ex.paper)); });
+  const bindNP=()=>document.querySelectorAll("[data-npaper]").forEach(b=>b.onclick=()=>{ UI.newPaper=b.dataset.npaper; paperRemember(UI.newPaper); $("#nPaperBox").innerHTML=paperSeg(UI.newPaper,"data-npaper"); bindNP(); }); bindNP();
   if(UI.view==="exam" && UI.tab==="sheet") WordX.bindModeCards(document, m=>{ const ex=UI.exam; ex.emb=m==="emb"; Emb.reset(); Store.saveExam(ex); render(); toast(ex.emb?"صار التظليل تحت كل سؤال. اطبع أوراق الأسئلة الجديدة.":"رجعت ورقة الإجابة المنفصلة."); });
   document.querySelectorAll("[data-hdr]").forEach(inp=>inp.onchange=()=>WordX.setHdr(UI.exam, inp.dataset.hdr, inp.value));
   on("#dlWord","click",async()=>{ try{ await WordX.download(UI.exam); }catch(e){ toast("تعذّر تجهيز ملف Word."); } });
@@ -1061,7 +1079,7 @@ function bind(){
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{UI.exam=Store.exams.find(e=>e.id===b.dataset.open);UI.view="exam";UI.tab="key";UI.form=0;UI.anForm=UI.exam.nforms>1?-1:0;render();});
   on("#nSubj","input",e=>{ if(/الإنجليزي|الانجليزي|english/i.test(e.target.value)) $("#nLang").value="en"; });
   on("#create","click",async()=>{
-    const ex=newExam({name:$("#nName").value.trim()||"اختبار جديد", subject:$("#nSubj").value.trim(), lang:$("#nLang").value, nq:+$("#nQ").value, nopt:+$("#nOpt").value, nforms:+$("#nF").value, idDigits:+$("#nD").value});
+    const ex=newExam({name:$("#nName").value.trim()||"اختبار جديد", subject:$("#nSubj").value.trim(), lang:$("#nLang").value, nq:+$("#nQ").value, nopt:+$("#nOpt").value, nforms:+$("#nF").value, idDigits:+$("#nD").value, paper:UI.newPaper||paperDefault()});
     const tfi=parseNums($("#nTF").value, ex.nq); if(tfi.length){ tfi.forEach(i=>ex.tf[i]=true); fixKeys(ex); }
     Store.exams.push(ex); Stats.send("exam"); UI.exam=ex; UI.view="exam"; UI.tab="key"; UI.form=0; UI.anForm=ex.nforms>1?-1:0; render(); Store.saveExam(ex);
   });
@@ -1478,18 +1496,18 @@ sub,sup{font-size:68%;line-height:0}
 .ft{display:flex;justify-content:space-between;margin-top:8px;color:var(--b);font-weight:700;font-size:10pt}
 .f1 .q,.f2 .q{padding:2px 0 3px}.f1 .st,.f2 .st{line-height:1.45}.f1 .op,.f2 .op{line-height:1.38}.f1 .opts,.f2 .opts{gap:5px}
 .f2 .st{font-size:10pt}.f2 .op{font-size:9.6pt}.f2 .ins{margin:3px 0 2px}.f2 .info{margin:6px 0 4px}
-@page{size:A4;margin:0}
-@media print{html,body{background:#fff}.bar{display:none}.pg{margin:0;box-shadow:none;width:210mm;break-after:page;page-break-after:always}.pg:last-of-type{break-after:auto;page-break-after:auto}.pg.hide{display:none}}
+@page{size:${PAPER[paperOf(ex)].css};margin:0}
+@media print{html,body{background:#fff}.bar{display:none}.pg{margin:0 auto;box-shadow:none;width:210mm;break-after:page;page-break-after:always}.pg:last-of-type{break-after:auto;page-break-after:auto}.pg.hide{display:none}}
 @media screen{.pg.hide{display:none}}
 @media screen and (max-width:800px){.pg{zoom:.47}}
 </style></head><body>
 <div class="bar"><button class="go" onclick="print()">${en?"Print / Save as PDF":"طباعة / حفظ PDF"}</button>${tabs}
-<div class="hint">${en?"In the print window choose “Save as PDF”, paper A4, margins Default, scale 100%.":"في نافذة الطباعة اختر «حفظ بتنسيق PDF» والمقاس A4 والمقياس 100%، وأوقف «الرؤوس والتذييلات» إذا ظهرت."}</div></div>
+<div class="hint">${en?`In the print window choose paper ${paperName(paperOf(ex))}, margins Default, scale 100%.`:`<b style="color:#b42318">مقاس الورق: ${paperName(paperOf(ex))}</b> — في نافذة الطباعة اختر نفس المقاس والمقياس 100%، وأوقف «الرؤوس والتذييلات» إذا ظهرت.`}</div></div>
 ${forms.join("")}
 <script>
 /* a form that just spills onto one more page gets tighter spacing so it fits */
 function fit(){document.querySelectorAll(".pg").forEach(function(p){
-  p.classList.remove("f1","f2"); var td=p.querySelector("tbody>tr>td"), sp=p.querySelector(".sp").offsetHeight, H=(p.offsetWidth*297/210-2*sp)*0.97;
+  p.classList.remove("f1","f2"); var td=p.querySelector("tbody>tr>td"), sp=p.querySelector(".sp").offsetHeight, H=(p.offsetWidth*${PAPER[paperOf(ex)].h}/210-2*sp)*0.97;
   if(!td.offsetHeight) return; var n0=Math.ceil(td.offsetHeight/H);
   ["f1","f2"].some(function(c){ p.classList.add(c); if(Math.ceil(td.offsetHeight/H)<n0) return true; p.classList.remove(c); return false; });
 });}
@@ -1579,13 +1597,13 @@ sub,sup{font-size:68%;line-height:0}
 .mk{position:absolute;top:calc(50% - ${E.ms/2}mm);width:${E.ms}mm;height:${E.ms}mm;background:#000;display:block}
 .bb{position:absolute;top:calc(50% - ${E.br}mm);width:${2*E.br}mm;height:${2*E.br}mm;border:.3mm solid #555;border-radius:50%;display:grid;place-items:center;font-size:8pt;font-weight:500;color:#9aa1a0;background:#fff;line-height:1}
 .pn{position:absolute;left:24mm;width:162mm;top:278.5mm;display:flex;justify-content:space-between;font-size:8.4pt;font-weight:700;color:var(--b)}
-@page{size:A4;margin:0}
-@media print{html,body{background:#fff}.bar{display:none}.ep{margin:0;box-shadow:none;break-after:page;page-break-after:always}.ep:last-of-type{break-after:auto;page-break-after:auto}.ep.hide{display:none}}
+@page{size:${PAPER[paperOf(ex)].css};margin:0}
+@media print{html,body{background:#fff}.bar{display:none}.ep{margin:0 auto;${paperOf(ex)==="letter"?"zoom:.94;":""}box-shadow:none;break-after:page;page-break-after:always}.ep:last-of-type{break-after:auto;page-break-after:auto}.ep.hide{display:none}}
 @media screen{.ep.hide{display:none}}
 @media screen and (max-width:800px){.ep{zoom:.47}}
 </style></head><body>
 <div class="bar"><button class="go" onclick="print()">${en?"Print / Save as PDF":"طباعة / حفظ PDF"}</button>${tabs}
-<div class="hint">${en?"Print at 100% scale on A4. Bubbles are read from the printed page — print this file, not a Word copy.":"اطبع على A4 بالمقياس 100%. الدوائر تنقرأ من هذي الصفحات بالضبط، فاطبع هذا الملف نفسه وليس نسخة Word."}</div></div>
+<div class="hint">${en?`Paper: ${paperName(paperOf(ex))}, scale 100%. Print this file, not a Word copy.`:`<b style="color:#b42318">مقاس الورق: ${paperName(paperOf(ex))}</b> — اختر نفس المقاس في نافذة الطباعة والمقياس 100%. اطبع هذا الملف نفسه وليس نسخة Word.`}</div></div>
 ${forms.join("")}
 <script>
 var C=${JSON.stringify(cfg)};
@@ -1695,7 +1713,7 @@ document.querySelectorAll(".ep").forEach(function(p){p.classList.toggle("hide",v
       }
       kids.push(P([],{after:120, border:{bottom:{style:D.BorderStyle.SINGLE,size:6,color:LN,space:1}}}));
       kids.push(table([new D.TableRow({children:[cell([P([T(L.end,{s:20,b:true,c:BLUE})],{after:0})],{w:50}), cell([P(h.teacher?[T(L.teacher+" "+h.teacher,{s:20,b:true,c:BLUE})]:[],{al:AR,after:0})],{w:50})]})],{cols:[50,50]}));
-      sections.push({properties:{page:{size:{width:11906,height:16838},margin:{top:620,bottom:620,left:680,right:680}}}, children:kids});
+      sections.push({properties:{page:{size:paperOf(ex)==='letter'?{width:12240,height:15840}:{width:11906,height:16838},margin:{top:620,bottom:620,left:680,right:680}}}, children:kids});
     }
     // answer key as the last pages (teacher copy)
     const kk=[P([T(rtl?"مفتاح الإجابة — للمعلم فقط":"Answer Key — Teacher Only",{s:30,b:true})],{al:C,after:200})];
@@ -1704,7 +1722,7 @@ document.querySelectorAll(".ep").forEach(function(p){p.classList.toggle("hide",v
     const rows=[new D.TableRow({tableHeader:true, children:head.map(kc)})];
     for(let i=0;i<ex.nq;i++) rows.push(new D.TableRow({children:[kc(i+1), ...[...Array(ex.nforms).keys()].map(f=>kc(ex.keys[f][i]>=0?lab(ex,i,ex.keys[f][i]):"—"))]}));
     kk.push(new D.Table({rows, visuallyRightToLeft:rtl, width:{size:100, type:D.WidthType.PERCENTAGE}}));
-    const keyDoc=new D.Document({sections:[{properties:{page:{margin:{top:900,bottom:900,left:900,right:900}}}, children:kk}]});
+    const keyDoc=new D.Document({sections:[{properties:{page:{size:paperOf(ex)==='letter'?{width:12240,height:15840}:{width:11906,height:16838},margin:{top:900,bottom:900,left:900,right:900}}}, children:kk}]});
     const doc=new D.Document({creator:"واعد — التصحيح الآلي", sections});
     return {exam:await D.Packer.toBlob(doc), key:await D.Packer.toBlob(keyDoc)};
   },
@@ -1759,14 +1777,16 @@ document.querySelectorAll(".ep").forEach(function(p){p.classList.toggle("hide",v
         <label class="small"><input type="checkbox" id="wSO" checked> تغيير ترتيب الخيارات</label></div>
       <p class="small muted">النموذج ${W.en?"A":"أ"} بنفس ترتيب ملفك، والباقي بترتيب مختلف. خيارات مثل «جميع ما سبق» تبقى في مكانها.</p>
       <div style="margin-top:10px"><b class="small">طريقة الإجابة</b>${this.modeCards(W.mode||"sheet")}</div>
+      <div id="wPaper">${paperSeg(W.paper||paperDefault(),"data-wpaper")}</div>
       <details open style="margin-top:6px"><summary class="small"><b>بيانات رأس ورقة الأسئلة</b></summary>${this.hdrFields(this.hdr(null),"data-wh")}</details>
       <details class="small"><summary>معاينة أول 3 أسئلة</summary>${Q.slice(0,3).map((q,i)=>`<div style="margin:8px 0"><b>${i+1}) ${esc(q.text)}</b><br>${q.tf?`<span style="color:var(--good);font-weight:700">${q.ans>=0?(W.en?TF_WORD_EN:TF_WORD_AR)[q.ans]:"—"}</span> <span class="muted">(صح وخطأ)</span>`:q.opts.map((o,k)=>`<span style="${k===q.ans?"color:var(--good);font-weight:700":""}">${(W.en?LET_EN:LET_AR)[k]}) ${esc(o.text)}</span>`).join("<br>")}</div>`).join("")}</details>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="wGo">إنشاء الاختبار والنماذج</button><button class="btn" id="wNo">إلغاء</button></div></div></div>`;
     $("#wNo").onclick=()=>{L.innerHTML=""; UI.wordDraft=null;};
     this.bindModeCards(L, m=>{ W.mode=m; });
+    const bp=()=>L.querySelectorAll("[data-wpaper]").forEach(b=>b.onclick=()=>{ W.paper=b.dataset.wpaper; paperRemember(W.paper); $("#wPaper").innerHTML=paperSeg(W.paper,"data-wpaper"); bp(); }); bp();
     $("#wGo").onclick=async()=>{
       const win=window.open("","_blank");   // opened now, while the click still counts, and filled once the exam is ready
-      const ex=newExam({name:$("#wName").value.trim()||W.name, subject:$("#wSubj").value.trim(), lang:W.en?"en":"ar", nq:Q.length, nopt, nforms:+$("#wF").value, idDigits:10});
+      const ex=newExam({name:$("#wName").value.trim()||W.name, subject:$("#wSubj").value.trim(), lang:W.en?"en":"ar", nq:Q.length, nopt, nforms:+$("#wF").value, idDigits:10, paper:W.paper||paperDefault()});
       document.querySelectorAll("[data-wh]").forEach(inp=>this.setHdr(ex, inp.dataset.wh, inp.value));
       ex.bank=Q.map(q=>({stem:q.stem, text:q.text, ans:q.ans, tf:!!q.tf, opts:q.opts.map(o=>({html:o.html, text:o.text, fixed:o.fixed}))}));
       ex.seed=Math.floor(Math.random()*1e9); ex.shufQ=$("#wSQ").checked; ex.shufO=$("#wSO").checked; ex.emb=W.mode==="emb";
@@ -1784,7 +1804,7 @@ document.querySelectorAll(".ep").forEach(function(p){p.classList.toggle("hide",v
 const Share = {
   pack(ex){
     const k=ex.keys.slice(0,ex.nforms).map(a=>a.map(v=>v<0?"-":String(v)).join(""));
-    const o={v:1,em:ex.emb?1:undefined,sv:ex.sv===2?2:undefined,lm:ex.lowMarks?1:0,id:ex.id,n:ex.name,s:ex.subject||"",l:ex.lang||"ar",q:ex.nq,o:ex.nopt,f:ex.nforms,d:ex.idDigits,k,pm:ex.ptsMode,ps:ex.ptsSame};
+    const o={v:1,pp:ex.paper==="letter"?"l":undefined,em:ex.emb?1:undefined,sv:ex.sv===2?2:undefined,lm:ex.lowMarks?1:0,id:ex.id,n:ex.name,s:ex.subject||"",l:ex.lang||"ar",q:ex.nq,o:ex.nopt,f:ex.nforms,d:ex.idDigits,k,pm:ex.ptsMode,ps:ex.ptsSame};
     if(ex.ptsMode==="each") o.pq=ex.qpts;
     if(tfCount(ex)) o.t=ex.tf.map(t=>t?1:0).join("");
     const b=new TextEncoder().encode(JSON.stringify(o)); let bin=""; b.forEach(c=>bin+=String.fromCharCode(c));
@@ -1793,7 +1813,7 @@ const Share = {
   unpack(str){
     const b=atob(str.replace(/-/g,"+").replace(/_/g,"/")); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
     const o=JSON.parse(new TextDecoder().decode(u)); if(o.v!==1) throw 0;
-    const ex={id:o.id,emb:!!o.em,lowMarks:!!o.lm,sv:o.sv===2?2:undefined,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),tf:[...(o.t||"")].map(c=>c==="1"),
+    const ex={id:o.id,paper:o.pp==="l"?"letter":"a4",emb:!!o.em,lowMarks:!!o.lm,sv:o.sv===2?2:undefined,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),tf:[...(o.t||"")].map(c=>c==="1"),
       keys:o.k.map(r=>[...r].map(c=>c==="-"?-1:+c))};
     fixKeys(ex); return ex;
   },
@@ -1815,7 +1835,7 @@ const Share = {
     history.replaceState(null,"",location.pathname);
     let ex; try{ ex=this.unpack(m[1]); }catch(e){ toast("الرابط غير صالح أو ناقص."); return false; }
     const old=Store.exams.find(e=>e.id===ex.id);
-    if(old){ Object.assign(old,{emb:ex.emb,lowMarks:ex.lowMarks,sv:ex.sv,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,tf:ex.tf,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
+    if(old){ Object.assign(old,{paper:ex.paper,emb:ex.emb,lowMarks:ex.lowMarks,sv:ex.sv,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,tf:ex.tf,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
       fixKeys(old); rescore(old); ex=old; toast("تم تحديث الاختبار من الرابط"); }
     else { Store.exams.push(ex); toast("تمت إضافة الاختبار «"+ex.name+"»"); }
     Store.saveExam(ex); UI.exam=ex; UI.view="exam"; UI.tab="scan"; UI.form=0; UI.anForm=ex.nforms>1?-1:0;
