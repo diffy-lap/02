@@ -1421,6 +1421,14 @@ const WordX = {
     if(en) return p+(p===1?" mark":" marks");
     if(p===1) return "درجة واحدة"; if(p===2) return "درجتان"; if(p===0.5) return "نصف درجة";
     return p+(Number.isInteger(p)&&p>=3&&p<=10?" درجات":" درجة"); },
+  /* options beside the answer bubbles: about 100 mm of width */
+  optColsNarrow(opts){
+    const n=opts.length, img=opts.some(o=>/<img/i.test(o.html)), len=Math.max(...opts.map(o=>(o.text||"").length));
+    if(img) return Math.min(n,2);
+    if(n===4) return len>28?1:len>12?2:4;
+    if(n===3) return len>30?1:len>18?2:3;
+    return len>45?1:2;
+  },
   optCols(opts){
     const n=opts.length, img=opts.some(o=>/<img/i.test(o.html)), len=Math.max(...opts.map(o=>(o.text||"").length));
     if(img) return Math.min(n,2);
@@ -1544,14 +1552,14 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
     const pageN=`${marks}<div class="mini">${esc(ex.name)}${multi?` — ${T.form} (%F%)`:""}</div>`;
     const forms=[];
     for(let f=0;f<ex.nforms;f++){ const fm=ex.forms[f];
-      const qs=fm.q.map((qi,pos)=>{ const q=ex.bank[qi], tf=isTF(ex,pos), opts=fm.o[pos].map(k=>q.opts[k]), cols=this.optCols(opts);
+      const qs=fm.q.map((qi,pos)=>{ const q=ex.bank[qi], tf=isTF(ex,pos), opts=fm.o[pos].map(k=>q.opts[k]), cols=this.optColsNarrow(opts);
         const bub=[...Array(nOf(ex,pos)).keys()].map(o=>`<b class="bb" style="${side}:${off(o)}mm">${lab(ex,pos,o)}</b>`).join("");
         return `<li class="q" data-pos="${pos}"><div class="qh"><span class="n">${pos+1}</span><div class="st">${this.cleanHtml(q.stem,chem,!en)}${each?` <span class="pt">${esc(this.ptsWord(qpt(ex,pos),en))}</span>`:""}${tf?` <span class="tfh">(${en?"True / False":"صح أم خطأ"})</span>`:""}</div></div>
-          ${tf?"":`<div class="opts" style="grid-template-columns:repeat(${cols},1fr)">${opts.map((o,k)=>`<div class="op"><b class="l">${lab(ex,pos,k)})</b><span class="ot">${this.cleanHtml(o.html,chem,!en)}</span></div>`).join("")}</div>`}
-          <div class="ar"><span class="al">${T.ans}</span><i class="mk" style="${side}:${(186-E.mx-E.ms/2).toFixed(2)}mm"></i>${bub}</div></li>`; }).join("");
+          <div class="ar"><div class="ab"><span class="al">${T.ans}</span>${bub}</div><i class="mk" style="${side}:${(186-E.mx-E.ms/2).toFixed(2)}mm"></i>
+          ${tf?"":`<div class="opts" style="grid-template-columns:repeat(${cols},1fr)">${opts.map((o,k)=>`<div class="op"><b class="l">${lab(ex,pos,k)})</b><span class="ot">${this.cleanHtml(o.html,chem,!en)}</span></div>`).join("")}</div>`}</div></li>`; }).join("");
       forms.push(`<div class="src" data-f="${f}"><template class="t1">${page1.replace(/%F%/g,FORM_LET[f])}</template><template class="tn">${pageN.replace(/%F%/g,FORM_LET[f])}</template><ol class="qs">${qs}</ol></div>`);
     }
-    const cfg={top1:E.top1, top:E.top, bottom:E.bottom, bitY:E.bitY, bitS:E.bitS, page:T.page, of:T.of, teacher:h.teacher?T.teacher+" "+h.teacher:""};
+    const cfg={maxPages:2, top1:E.top1, top:E.top, bottom:E.bottom, bitY:E.bitY, bitS:E.bitS, page:T.page, of:T.of, teacher:h.teacher?T.teacher+" "+h.teacher:""};
     const tabs = multi ? `<div class="seg"><button class="on" data-show="-1">${en?"All forms":"كل النماذج"}</button>${[...Array(ex.nforms).keys()].map(f=>`<button data-show="${f}">${T.form} ${FORM_LET[f]}</button>`).join("")}</div>` : "";
     return `<!DOCTYPE html><html lang="${T.lang}" dir="${T.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc((en?"Exam - ":"أسئلة ")+ex.name)}</title>
@@ -1591,14 +1599,20 @@ html,body{margin:0;background:#E9EDF5;color:var(--ink);font-family:"IBM Plex San
 .st img,.ot img{max-height:40mm;max-width:100%;vertical-align:middle}
 .pt{display:inline-block;font-size:8pt;font-weight:600;color:var(--b);border:1px solid var(--b);border-radius:6px;padding:0 6px;margin-inline-start:4px}
 .tfh{font-size:8.6pt;color:var(--muted);font-weight:600}
-.opts{display:grid;gap:4px 10px;margin:1px 0 0;padding-inline-start:27px}
-.op{display:flex;align-items:baseline;gap:6px;font-size:10pt;line-height:1.5}
 .l{flex:none;color:var(--b)}
 sub,sup{font-size:68%;line-height:0}
-.ar{position:relative;height:8.6mm;margin-top:1.2mm;background:#F4F6FA;border-radius:2mm}
+.ar{position:relative;min-height:8.6mm;margin-top:1mm}
+.ab{position:absolute;top:0;${side}:0;width:58mm;height:8.6mm;background:#F4F6FA;border-radius:2mm}
+.opts{display:grid;gap:1px 8px;margin-${side}:61mm;padding-top:1.3mm}
+.op{display:flex;align-items:baseline;gap:5px;font-size:10pt;line-height:1.5}
 .al{position:absolute;${side}:2mm;top:0;bottom:0;display:flex;align-items:center;font-size:8.6pt;font-weight:700;color:var(--b)}
-.mk{position:absolute;top:calc(50% - ${E.ms/2}mm);width:${E.ms}mm;height:${E.ms}mm;background:#000;display:block}
-.bb{position:absolute;top:calc(50% - ${E.br}mm);width:${2*E.br}mm;height:${2*E.br}mm;border:.3mm solid #555;border-radius:50%;display:grid;place-items:center;font-size:8pt;font-weight:500;color:#9aa1a0;background:#fff;line-height:1}
+.mk{position:absolute;top:${(8.6-E.ms)/2}mm;width:${E.ms}mm;height:${E.ms}mm;background:#000;display:block}
+.bb{position:absolute;top:${(4.3-E.br).toFixed(2)}mm;width:${2*E.br}mm;height:${2*E.br}mm;border:.3mm solid #555;border-radius:50%;display:grid;place-items:center;font-size:8pt;font-weight:500;color:#9aa1a0;background:#fff;line-height:1}
+.c1 .q{padding:1mm 0}.c1 .st{font-size:9.7pt;line-height:1.45}.c1 .op{font-size:9.4pt;line-height:1.4}
+.c1 .ar,.c2 .ar,.c3 .ar{min-height:7.4mm}.c1 .ab,.c2 .ab,.c3 .ab{height:7.4mm}.c1 .mk,.c2 .mk,.c3 .mk{top:${(7.4-E.ms)/2}mm}.c1 .bb,.c2 .bb,.c3 .bb{top:${(3.7-E.br).toFixed(2)}mm}.c1 .opts,.c2 .opts,.c3 .opts{padding-top:.9mm}
+.c2 .q,.c3 .q{padding:.5mm 0}.c2 .st{font-size:9pt;line-height:1.35}.c2 .op{font-size:8.8pt;line-height:1.3}.c2 .n,.c3 .n{width:17px;height:17px;font-size:7.8pt}.c2 .ar,.c3 .ar{margin-top:.4mm}.c2 .given,.c3 .given{margin-bottom:.8mm;padding:1px 8px}
+.c3 .q{padding:.2mm 0}.c3 .st{font-size:8.6pt;line-height:1.28}.c3 .op{font-size:8.4pt;line-height:1.25}
+.overmsg{display:none;flex-basis:100%;text-align:center;color:#b42318;font-weight:700;font-size:13px}body.over .overmsg{display:block}
 .pn{position:absolute;left:24mm;width:162mm;top:278.5mm;display:flex;justify-content:space-between;font-size:8.4pt;font-weight:700;color:var(--b)}
 @page{size:${PAPER[paperOf(ex)].css};margin:0}
 @media print{html,body{background:#fff}.bar{display:none}.ep{margin:0 auto;${paperOf(ex)==="letter"?"zoom:.94;":""}box-shadow:none;break-after:page;page-break-after:always}.ep:last-of-type{break-after:auto;page-break-after:auto}.ep.hide{display:none}}
@@ -1606,24 +1620,27 @@ sub,sup{font-size:68%;line-height:0}
 @media screen and (max-width:800px){.ep{zoom:.47}}
 </style></head><body>
 <div class="bar"><button class="go" onclick="print()">${en?"Print / Save as PDF":"طباعة / حفظ PDF"}</button>${tabs}
-<div class="hint">${en?`Paper: ${paperName(paperOf(ex))}, scale 100%. Print this file, not a Word copy.`:`<b style="color:#b42318">مقاس الورق: ${paperName(paperOf(ex))}</b> — اختر نفس المقاس في نافذة الطباعة والمقياس 100%. اطبع هذا الملف نفسه وليس نسخة Word.`}</div></div>
+<div class="overmsg">${en?"Too many or too long questions to fit in two pages per form.":"الأسئلة كثيرة أو طويلة وما قدرت أخليها في صفحتين لكل نموذج، فزادت الصفحات."}</div><div class="hint">${en?`Paper: ${paperName(paperOf(ex))}, scale 100%. Print this file, not a Word copy.`:`<b style="color:#b42318">مقاس الورق: ${paperName(paperOf(ex))}</b> — اختر نفس المقاس في نافذة الطباعة والمقياس 100%. اطبع هذا الملف نفسه وليس نسخة Word.`}</div></div>
 ${forms.join("")}
 <script>
 var C=${JSON.stringify(cfg)};
 function bits(a,c,f,p){var d=[];function put(v,n){for(var i=n-1;i>=0;i--)d.push((v>>i)&1);}put(a,6);put(c,5);put(f,3);put(p,3);var x=0;d.forEach(function(b){x^=b;});return [1].concat(d,[x,1]);}
 function build(){
   document.querySelectorAll(".src").forEach(function(src){
-    var f=+src.dataset.f, items=[].slice.call(src.querySelectorAll("li.q")), pages=[], cur=null, col=null;
-    function newPage(){ var p=document.createElement("div"); p.className="ep"; p.dataset.f=f;
+    var f=+src.dataset.f, items=[].slice.call(src.querySelectorAll("li.q")), pages=[], cur=null, col=null, level=0, holder=src.querySelector(".qs");
+    function newPage(){ var p=document.createElement("div"); p.className="ep"+(level?" c"+level:""); p.dataset.f=f;
       p.appendChild(src.querySelector(pages.length?".tn":".t1").content.cloneNode(true));
       col=document.createElement("ol"); col.className="col"; col.style.top=(pages.length?C.top:C.top1)+"mm"; p.appendChild(col);
       var gv=p.querySelector(".gv"); if(gv) col.appendChild(gv);
       src.parentNode.insertBefore(p,src); cur={el:p,first:-1,count:0}; pages.push(cur); }
-    newPage();
-    items.forEach(function(li){ col.appendChild(li);
-      var r=cur.el.getBoundingClientRect(), k=r.width/210, bot=(li.getBoundingClientRect().bottom-r.top)/k;
-      if((bot>C.bottom||cur.count>=31)&&cur.count>0){ newPage(); col.appendChild(li); }
-      if(cur.first<0) cur.first=+li.dataset.pos; cur.count++; });
+    function lay(){ pages=[]; newPage();
+      items.forEach(function(li){ col.appendChild(li);
+        var r=cur.el.getBoundingClientRect(), k=r.width/210, bot=(li.getBoundingClientRect().bottom-r.top)/k;
+        if((bot>C.bottom||cur.count>=31)&&cur.count>0){ newPage(); col.appendChild(li); }
+        if(cur.first<0) cur.first=+li.dataset.pos; cur.count++; }); }
+    lay();
+    while(pages.length>C.maxPages && level<3){ items.forEach(function(li){ holder.appendChild(li); }); pages.forEach(function(P){ P.el.remove(); }); level++; lay(); }
+    if(pages.length>C.maxPages) document.body.classList.add("over");
     pages.forEach(function(P,i){ var b=bits(P.first,P.count,f,i), s="";
       for(var j=0;j<20;j++) if(b[j]) s+='<i class="sq" style="left:'+(34+j*7-C.bitS/2)+'mm;top:'+(C.bitY-C.bitS/2)+'mm;width:'+C.bitS+'mm;height:'+C.bitS+'mm"></i>';
       P.el.insertAdjacentHTML("beforeend", s+'<div class="pn"><span>'+C.page+' '+(i+1)+' '+C.of+' '+pages.length+'</span><span>'+C.teacher.replace(/[<>&]/g,"")+'</span></div>'); });
