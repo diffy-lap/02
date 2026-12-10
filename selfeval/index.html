@@ -391,12 +391,14 @@ async function loadList(){
 }
 function drawList(){
   const p=items.filter(x=>x.status!=="تمت المطابقة"), d=items.filter(x=>x.status==="تمت المطابقة");
+  const done=new Set(items.map(x=>x.teacher));
+  const miss=SPECS.flatMap(sp=>sp.teachers.filter(t=>!done.has(t)).map(t=>({t,s:sp.name})));
   const show=filter==="p"?p:d;
   $("#view").innerHTML=`<section class="card">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">تقييمات المعلمين</h2><span class="small muted">${esc(roleOf(admin.name))} · <a href="#" id="out">خروج</a></span></div>
-    <div class="tabs" style="margin-top:10px"><button class="tab ${filter==="p"?"on":""}" data-f="p">بانتظار المطابقة (${p.length})</button><button class="tab ${filter==="d"?"on":""}" data-f="d">تمت المطابقة (${d.length})</button></div>
+    <div class="tabs" style="margin-top:10px"><button class="tab ${filter==="p"?"on":""}" data-f="p">بانتظار المطابقة (${p.length})</button><button class="tab ${filter==="d"?"on":""}" data-f="d">تمت المطابقة (${d.length})</button><button class="tab ${filter==="m"?"on":""}" data-f="m">لم يعبّئوا (${miss.length})</button></div>
     <input id="q" placeholder="بحث باسم المعلم أو المادة" style="margin-bottom:10px">
-    <div class="list" id="lst">${show.length?show.map(x=>`<button class="item" data-id="${esc(x.id)}" data-s="${esc(x.teacher+" "+x.subject)}"><span><b>${esc(x.teacher)}</b><br><span class="small muted">${esc(x.subject)} · ${esc(x.hijri)}</span></span><span class="r">تقييمه ${x.total}/40${x.status==="تمت المطابقة"?` · المعتمد <b>${x.approved}/40</b>`:""}</span></button>`).join(""):`<p class="muted">لا يوجد.</p>`}</div>
+    <div class="list" id="lst">${filter==="m"?(miss.length?miss.map(x=>`<div class="item" data-s="${esc(x.t+" "+x.s)}"><span><b>${esc(x.t)}</b><br><span class="small muted">${esc(x.s)}</span></span></div>`).join(""):`<p class="muted">عبّأ جميع المعلمين.</p>`):show.length?show.map(x=>`<button class="item" data-id="${esc(x.id)}" data-s="${esc(x.teacher+" "+x.subject)}"><span><b>${esc(x.teacher)}</b><br><span class="small muted">${esc(x.subject)} · ${esc(x.hijri)}</span></span><span class="r">تقييمه ${x.total}/40${x.status==="تمت المطابقة"?` · المعتمد <b>${x.approved}/40</b>`:""}</span></button>`).join(""):`<p class="muted">لا يوجد.</p>`}</div>
   </section>`;
   $("#out").onclick=e=>{ e.preventDefault(); admin=null; sessionStorage.removeItem(ADM); renderAdmin(); };
   $$("[data-f]").forEach(b=>b.onclick=()=>{ filter=b.dataset.f; drawList(); });
