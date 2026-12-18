@@ -96,6 +96,7 @@ th{color:var(--muted);font-weight:500;font-size:12.5px}
 .scanbox{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
 .scanbox input{display:none}
 .overlay{width:100%;max-width:520px;border-radius:10px;display:block;margin:0 auto 10px}
+.krev{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}.krev ol{margin:0;padding-inline-start:22px;font-size:13.5px;line-height:1.6}.krev li{margin:0 0 7px}.krev .ok{color:var(--good,#16a34a)}.krev .no{color:var(--warn,#d97706)}
 .paperwarn{margin-top:8px;border:1.5px solid #d92d20;background:#fef3f2;color:#b42318;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.7}
 @media (prefers-color-scheme:dark){.paperwarn{background:#3a1512;color:#fda29b;border-color:#f97066}}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
@@ -594,6 +595,11 @@ const EMB={fid:[[14,14],[196,14],[196,272],[14,272]], fidSize:9, orient:[28,14],
   white:[[8,40],[202,40],[202,255],[8,255]], top1:114, top:25, bottom:264, mx:191.5, ms:3.4, bx:[166,155,144,133], br:3.2,
   bitY:272, bitS:3.4, idX0:28, idDX:6.6, idY0:57, idDY:5.4, idR:2.1};
 function embBitX(i){ return 34+i*7; }
+/* which printing of which exam: 10 bits from the exam's id and the shuffle it was made with, printed along the top of every page.
+   Pages printed before this existed have nothing there and are read as before. */
+function embFpX(i){ return 40+i*7; }
+function embFp(ex){ if(ex.seed==null) return null; let h=2166136261; for(const c of String(ex.id)+":"+ex.seed){ h^=c.charCodeAt(0); h=Math.imul(h,16777619)>>>0; } return h&1023; }
+function embFpBits(v){ const d=[]; for(let i=9;i>=0;i--) d.push((v>>i)&1); return [1,...d,d.reduce((a,b)=>a^b,0)]; }
 function embX(ex,x){ return isEn(ex)?210-x:x; }
 function embIdX(ex,c){ const n=ex.idDigits; return isEn(ex)? 182-(n-1-c)*EMB.idDX : EMB.idX0+c*EMB.idDX; }
 function embBits(firstQ,count,form,page){ const d=[], put=(v,n)=>{ for(let i=n-1;i>=0;i--) d.push((v>>i)&1); };
@@ -602,7 +608,7 @@ function embDecode(b){ if(b.length!==20||!b[0]||!b[19]) return null; const d=b.s
   const get=(s,n)=>d.slice(s,s+n).reduce((a,c)=>a*2+c,0); return {firstQ:get(0,6), count:get(6,5), form:get(11,3), page:get(14,3)}; }
 OMR.readEmb=function(img, ex, maxSide){
   const G=this.toGray(img, maxSide||1600), cands=this.findCorners(G), GE=EMB;
-  const sideP=[[24,14],[14,24],[24,24],[60,14],[105,14],[150,14],[14,100],[14,200],[8,150],[202,150],[24,272],[180,272]];
+  const sideP=[[24,14],[14,24],[24,24],[150,14],[14,100],[14,200],[8,150],[202,150],[24,272],[180,272]];
   let H=null, fidN=0;
   for(const P of cands){
     let bestH=null, bestO=1e9;
@@ -623,6 +629,15 @@ OMR.readEmb=function(img, ex, maxSide){
     const v=[...Array(20).keys()].map(i=>{ let m=0; for(let dy=-2.4;dy<=2.4+1e-9;dy+=0.6){ const t=dark(embBitX(i)+dx,EMB.bitY+dy,1.0); if(t>m) m=t; } return m; }), c=v.reduce((a,x)=>a+Math.abs(x-0.5),0);
     if(c>bestC){ const d=embDecode(v.map(x=>x>0.5?1:0)); if(d){ bestC=c; code=d; } } }
   if(!code || code.form>=ex.nforms || !code.count || code.firstQ+code.count>ex.nq) return {ok:false, reason:"code", G};
+  // printed from this very exam? (the mark along the top; absent on older printings)
+  let fp=null, bestF=-1;
+  for(let dx=-1.6;dx<=1.6+1e-9;dx+=0.8){
+    const v=[...Array(12).keys()].map(i=>{ let m=0; for(let dy=-2.0;dy<=2.0+1e-9;dy+=0.5){ const t=dark(embFpX(i)+dx,14+dy,1.0); if(t>m) m=t; } return m; });
+    if(v[0]<0.5) continue; const b=v.map(x=>x>0.5?1:0), d=b.slice(1,11);
+    if(d.reduce((a,c)=>a^c,0)!==b[11]) continue; const c=v.reduce((a,x)=>a+Math.abs(x-0.5),0);
+    if(c>bestF){ bestF=c; fp=d.reduce((a,x)=>a*2+x,0); } }
+  const mine=embFp(ex);
+  if(fp!=null && mine!=null && fp!==mine){ const other=(Store.exams||[]).find(e=>e!==ex && e.emb && embFp(e)===fp); return {ok:false, reason:"other", other, G}; }
   // the row squares in the side margin: one per question on this page
   const MX=embX(ex,EMB.mx), y0=(code.page===0?EMB.top1:EMB.top)-4, y1=EMB.bottom+4, st=0.25, prof=[];
   for(let y=y0;y<=y1+1e-9;y+=st){ let m=0; for(let dx=-1.6;dx<=1.6+1e-9;dx+=0.8){ const v=dark(MX+dx,y,0.7); if(v>m) m=v; } prof.push(m); }
@@ -799,7 +814,7 @@ function keyHTML(){
   const ex=UI.exam, f=Math.min(UI.form,ex.nforms-1), key=ex.keys[f];
   const done=key.filter(v=>v>=0).length;
   return `<div class="card"><h2>مفتاح الإجابة</h2>${formTabs(f)}
-    <div class="keyup"><div><b>رفع ملف الإجابات</b><div class="small muted">بدل ما تدخلها يدويًا: صورة أو PDF لورقة إجابة مظللة بالإجابات الصحيحة (ظلّل رمز النموذج)، أو ملف Excel فيه رقم السؤال والإجابة${ex.nforms>1?" لكل نموذج":""}.</div></div>
+    <div class="keyup"><div><b>رفع ملف الإجابات</b><div class="small muted">بدل ما تدخلها يدويًا: ${ex.emb?"صور صفحات ورقة أسئلة مطبوعة من هذا الاختبار، مظللة بالإجابات الصحيحة (صفحة كل نموذج)":"صورة أو PDF لورقة إجابة مظللة بالإجابات الصحيحة (ظلّل رمز النموذج)"}، أو ملف Excel فيه رقم السؤال والإجابة${ex.nforms>1?" لكل نموذج":""}.</div></div>
       <div class="row"><label class="btn pri" for="keyFile">رفع ملف</label><input type="file" id="keyFile" accept="image/*,.pdf,.xlsx,.xls,.csv" multiple style="display:none">
       <label class="btn" for="keyCam">تصوير ورقة المفتاح</label><input type="file" id="keyCam" accept="image/*" capture="environment" style="display:none"></div></div>
     <div class="pts"><span class="small muted">درجات الأسئلة:</span>
@@ -809,6 +824,10 @@ function keyHTML(){
     <p class="small muted">اضغط الإجابة الصحيحة لكل سؤال${ex.nforms>1?" في نموذج "+FORM_LET[f]:""}. مكتمل ${done} من ${ex.nq}.${ex.ptsMode==="each"?" اكتب درجة كل سؤال في الخانة اللي جنبه (نفس الدرجة في كل النماذج).":""}</p>
     ${ex.bank?(tfCount(ex)?`<p class="small muted">أسئلة صح وخطأ من ملف Word: <bdi dir="ltr">${numsText(ex.tf.map((t,i)=>t?i:-1).filter(i=>i>=0))}</bdi>. في ورقة الإجابة لها دائرتين فقط: ${lab(ex,ex.tf.indexOf(true),0)} = ${isEn(ex)?"True":"صح"}، ${lab(ex,ex.tf.indexOf(true),1)} = ${isEn(ex)?"False":"خطأ"}.</p>`:""):`<div class="tfbar"><label class="small" for="tfNums"><b>أسئلة صح وخطأ</b> (أرقامها)</label><input type="text" id="tfNums" dir="ltr" class="ltr" placeholder="مثال: 1-5، 12" value="${numsText(ex.tf.map((t,i)=>t?i:-1).filter(i=>i>=0))}"><button class="btn small" id="tfApply">تطبيق</button><span class="small muted">أو اضغط «ص/خ» جنب السؤال. سؤال الصح والخطأ له في الورقة دائرتين بس: ${isEn(ex)?"T و F":"ص و خ"}.</span></div>`}
     <div class="keygrid cm" style="--per:${Math.ceil(ex.nq/(ex.nq>20?2:1))};--cols:${ex.nq>20?2:1}">${key.map((v,i)=>`<div class="krow ${isTF(ex,i)?"tf":""}"><span class="n">${i+1}</span>${Array.from({length:nOf(ex,i)},(_,o)=>`<button class="opt ${v===o?"on":""}" data-k="${i}:${o}" aria-label="سؤال ${i+1} الخيار ${isTF(ex,i)?(isEn(ex)?TF_WORD_EN:TF_WORD_AR)[o]:LET[o]}">${lab(ex,i,o)}</button>`).join("")}${ex.bank?"":`<button class="tfb ${isTF(ex,i)?"on":""}" data-tf="${i}" title="${isTF(ex,i)?"رجّعه اختيار من متعدد":"خلّه سؤال صح وخطأ"}" aria-pressed="${isTF(ex,i)}">ص/خ</button>`}${ex.ptsMode==="each"?`<input type="number" class="ptin" data-qp="${i}" min="0" step="0.25" value="${ex.qpts[i]}" aria-label="درجة السؤال ${i+1}">`:""}</div>`).join("")}</div>
+    ${ex.bank&&ex.forms&&ex.forms[f]?`<details open class="krev"><summary><b>راجع المفتاح مع نص الأسئلة${ex.nforms>1?" — نموذج "+FORM_LET[f]:""}</b></summary>
+      <p class="small muted" style="margin:4px 0 6px">تحت كل سؤال الإجابة المحفوظة له. لو لقيت إجابة غلط، صحّحها من الدوائر فوق، وتتعدل النماذج الثانية معها.</p>
+      <ol>${ex.forms[f].q.map((qi,pos)=>{ const q=ex.bank[qi]||{opts:[]}, k=key[pos], o=k>=0?q.opts[ex.forms[f].o[pos][k]]:null;
+        return `<li><span>${esc(q.text||"")}</span><br>${o?`<b class="ok">${lab(ex,pos,k)}) <bdi>${esc(o.text||"")}</bdi></b>`:`<b class="no">بدون إجابة</b>`}</li>`; }).join("")}</ol></details>`:""}
     <div class="row" style="margin-top:14px"><button class="btn" id="dlKey">تحميل نموذج الإجابة (PDF)</button><span class="small muted">صفحة لكل نموذج، الإجابات الصحيحة مظللة ودرجة كل سؤال</span></div></div>`;
 }
 function sheetHTML(){
@@ -1177,7 +1196,7 @@ async function nextInQueue(){
     const img=await fileToImage(file);
     if(ex.emb){
       const res=OMR.readEmb(img, ex);
-      if(!res.ok){ toast(res.reason==="corners"?"ما قدرت ألقى المربعات السوداء الأربعة. صوّر الصفحة كاملة بإضاءة أوضح.":"الصفحة ما انقرت صح: صوّرها كاملة ومستوية ومن فوق."); nextInQueue(); return; }
+      if(!res.ok){ toast(res.reason==="other"?otherMsg(res):res.reason==="corners"?"ما قدرت ألقى المربعات السوداء الأربعة. صوّر الصفحة كاملة بإضاءة أوضح.":"الصفحة ما انقرت صح: صوّرها كاملة ومستوية ومن فوق."); nextInQueue(); return; }
       const r=Emb.ingest(ex, res);
       if(r.err){ toast(r.err); nextInQueue(); return; }
       if(!r.done){ toast(`صفحة ${r.page+1} ✓ — باقي ${r.left.length} سؤال في الصفحات اللي بعدها`); nextInQueue(); return; }
@@ -1535,7 +1554,8 @@ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("hide",v
     if(!tfCount(ex)) T.ins.pop();
     const termYear=[h.term, h.year?h.year+T.hj:""].filter(Boolean).join(" "), sub=[ex.subject, h.grade, termYear].filter(Boolean).map(esc).join(" — ");
     const sq=(x,y,s)=>`<i class="sq" style="left:${x-s/2}mm;top:${y-s/2}mm;width:${s}mm;height:${s}mm"></i>`;
-    const marks=E.fid.map(([x,y])=>sq(x,y,E.fidSize)).join("")+sq(E.orient[0],E.orient[1],E.orientSize);
+    const fpv=embFp(ex), marks=E.fid.map(([x,y])=>sq(x,y,E.fidSize)).join("")+sq(E.orient[0],E.orient[1],E.orientSize)
+      +(fpv==null?"":embFpBits(fpv).map((b,i)=>b?sq(embFpX(i),14,E.bitS):"").join(""));
     const side=en?"left":"right", off=o=>(186-E.bx[o]-E.br).toFixed(2);
     // page 1: header, student boxes, instructions and the ID bubbles
     const n=ex.idDigits, ix=c=>embIdX(ex,c), bl=ix(0)-4.8, br=ix(n-1)+4.8;
@@ -1825,7 +1845,7 @@ document.querySelectorAll(".ep").forEach(function(p){p.classList.toggle("hide",v
 const Share = {
   pack(ex){
     const k=ex.keys.slice(0,ex.nforms).map(a=>a.map(v=>v<0?"-":String(v)).join(""));
-    const o={v:1,pp:ex.paper==="letter"?"l":undefined,em:ex.emb?1:undefined,sv:ex.sv===2?2:undefined,lm:ex.lowMarks?1:0,id:ex.id,n:ex.name,s:ex.subject||"",l:ex.lang||"ar",q:ex.nq,o:ex.nopt,f:ex.nforms,d:ex.idDigits,k,pm:ex.ptsMode,ps:ex.ptsSame};
+    const o={v:1,sd:ex.seed!=null?ex.seed:undefined,pp:ex.paper==="letter"?"l":undefined,em:ex.emb?1:undefined,sv:ex.sv===2?2:undefined,lm:ex.lowMarks?1:0,id:ex.id,n:ex.name,s:ex.subject||"",l:ex.lang||"ar",q:ex.nq,o:ex.nopt,f:ex.nforms,d:ex.idDigits,k,pm:ex.ptsMode,ps:ex.ptsSame};
     if(ex.ptsMode==="each") o.pq=ex.qpts;
     if(tfCount(ex)) o.t=ex.tf.map(t=>t?1:0).join("");
     const b=new TextEncoder().encode(JSON.stringify(o)); let bin=""; b.forEach(c=>bin+=String.fromCharCode(c));
@@ -1834,7 +1854,7 @@ const Share = {
   unpack(str){
     const b=atob(str.replace(/-/g,"+").replace(/_/g,"/")); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
     const o=JSON.parse(new TextDecoder().decode(u)); if(o.v!==1) throw 0;
-    const ex={id:o.id,paper:o.pp==="l"?"letter":"a4",emb:!!o.em,lowMarks:!!o.lm,sv:o.sv===2?2:undefined,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),tf:[...(o.t||"")].map(c=>c==="1"),
+    const ex={id:o.id,seed:o.sd!=null?o.sd:undefined,paper:o.pp==="l"?"letter":"a4",emb:!!o.em,lowMarks:!!o.lm,sv:o.sv===2?2:undefined,name:o.n,subject:o.s,lang:o.l,nq:o.q,nopt:o.o,nforms:o.f,idDigits:o.d,ptsMode:o.pm,ptsSame:o.ps,qpts:o.pq||[],results:[],created:Date.now(),tf:[...(o.t||"")].map(c=>c==="1"),
       keys:o.k.map(r=>[...r].map(c=>c==="-"?-1:+c))};
     fixKeys(ex); return ex;
   },
@@ -1856,7 +1876,7 @@ const Share = {
     history.replaceState(null,"",location.pathname);
     let ex; try{ ex=this.unpack(m[1]); }catch(e){ toast("الرابط غير صالح أو ناقص."); return false; }
     const old=Store.exams.find(e=>e.id===ex.id);
-    if(old){ Object.assign(old,{paper:ex.paper,emb:ex.emb,lowMarks:ex.lowMarks,sv:ex.sv,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,tf:ex.tf,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
+    if(old){ if(ex.seed!=null && old.seed==null) old.seed=ex.seed; Object.assign(old,{paper:ex.paper,emb:ex.emb,lowMarks:ex.lowMarks,sv:ex.sv,name:ex.name,subject:ex.subject,lang:ex.lang,nq:ex.nq,nopt:ex.nopt,tf:ex.tf,nforms:ex.nforms,idDigits:ex.idDigits,keys:ex.keys,ptsMode:ex.ptsMode,ptsSame:ex.ptsSame,qpts:ex.qpts});
       fixKeys(old); rescore(old); ex=old; toast("تم تحديث الاختبار من الرابط"); }
     else { Store.exams.push(ex); toast("تمت إضافة الاختبار «"+ex.name+"»"); }
     Store.saveExam(ex); UI.exam=ex; UI.view="exam"; UI.tab="scan"; UI.form=0; UI.anForm=ex.nforms>1?-1:0;
@@ -1907,10 +1927,25 @@ async function pdfPages(file){
     const cv=document.createElement("canvas"); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height); await pg.render({canvasContext:cv.getContext("2d"), viewport:vp}).promise; out.push(cv); }
   return out;
 }
+function otherMsg(r){ return r.other ? `هذي الورقة مطبوعة من اختبار «${r.other.name}»، مو من الاختبار المفتوح. افتح ذاك الاختبار وصوّرها فيه.`
+  : "هذي الورقة مطبوعة من نسخة ثانية للاختبار (اختبار ثاني، أو نفس الاختبار بعد ما انسوّى من جديد)، فمفاتيحها غير. ما انحسبت."; }
+/* exam made from Word: every form's key follows the answers stored with the questions */
+function syncBankKeys(ex){ if(!(ex.bank&&ex.forms)) return;
+  for(let g=0;g<ex.nforms;g++){ const F=ex.forms[g]; if(!F) continue; ex.keys[g]=F.q.map((qi,pos)=>{ const a=ex.bank[qi]?ex.bank[qi].ans:-1; return a<0?-1:F.o[pos].indexOf(a); }); } }
 async function importKey(files){
   const ex=UI.exam; if(!files.length) return; const msgs=[]; let changed=false;
-  const applyForm=(f,arr,src)=>{ let n=0; for(let i=0;i<ex.nq;i++){ const a=arr[i]; if(a!=null&&a>=0&&a<nOf(ex,i)){ ex.keys[f][i]=a; n++; } } if(n){ changed=true; msgs.push(`نموذج ${FORM_LET[f]}: ${n} من ${ex.nq}${src?" ("+src+")":""}`); } return n; };
-  const fromImage=img=>{ const r=OMR.read(img, ex, 2000); if(!r.ok) return false;
+  const bankForms=!!(ex.bank && ex.forms);
+  // an exam made from Word: the answer goes into the question itself, so every form follows it
+  const applyForm=(f,arr,src)=>{ let n=0; for(let i=0;i<ex.nq;i++){ const a=arr[i]; if(a!=null&&a>=0&&a<nOf(ex,i)){ ex.keys[f][i]=a; n++;
+      if(bankForms && ex.forms[f]){ const qi=ex.forms[f].q[i]; if(ex.bank[qi]) ex.bank[qi].ans=ex.forms[f].o[i][a]; } } }
+    if(n){ changed=true; msgs.push(`نموذج ${FORM_LET[f]}: ${n} من ${ex.nq}${src?" ("+src+")":""}`); } return n; };
+  const fromImage=img=>{
+    if(ex.emb){ // a question paper with its bubbles under the questions, shaded with the right answers (one photo per page)
+      const r=OMR.readEmb(img, ex, 2000); if(!r.ok){ if(r.reason==="other"){ msgs.push(otherMsg(r)); return true; } return false; }
+      const arr=Array(ex.nq).fill(null); r.rows.forEach((R,i)=>{ arr[R.q]=r.answers[i]; });
+      const blanks=r.answers.filter(a=>a<0).length; applyForm(r.form, arr, `صفحة ${r.page+1}${blanks?"، "+blanks+" سؤال غير واضح":""}`);
+      return true; }
+    const r=OMR.read(img, ex, 2000); if(!r.ok) return false;
     let f = ex.nforms>1 ? r.form : 0; if(f<0) f=Math.min(UI.form||0, ex.nforms-1);
     const blanks=r.answers.filter(a=>a<0).length; applyForm(f, r.answers, blanks?blanks+" سؤال غير واضح":"");
     return true; };
@@ -1936,7 +1971,7 @@ async function importKey(files){
       }
     }catch(e){ msgs.push((file.name||"الملف")+": تعذّرت قراءته"); }
   }
-  if(changed){ rescore(ex); Store.saveExam(ex); }
+  if(changed){ if(bankForms) syncBankKeys(ex); rescore(ex); Store.saveExam(ex); }
   render();
   const L=$("#layer"); L.innerHTML=`<div class="modal"><div class="card"><h2>${changed?"تمت قراءة الإجابات":"ما انقرأت إجابات"}</h2><p class="small">${msgs.map(esc).join("<br>")||"—"}</p><p class="small muted">راجع المفتاح وعدّل أي سؤال بالضغط عليه.</p><div class="row"><button class="btn pri" id="kOk">تمام</button></div></div></div>`;
   $("#kOk").onclick=()=>{L.innerHTML="";};
@@ -2019,6 +2054,7 @@ const Live = {
   tickEmb(v, ex){
     let res=null; try{ res=OMR.readEmb(v, ex, 1280); }catch(e){ res=null; }
     const cam=$("#cam"); if(cam) cam.classList.toggle("found", !!(res&&res.ok));
+    if(res && !res.ok && res.reason==="other"){ this.status(otherMsg(res)); this.loop(); return; }
     if(!res||!res.ok){ this.lostFrames++; this.last=null;
       if(this.lostFrames>=3 && this.hold){ this.hold=null; this.status(Emb.S?"اقلب للصفحة اللي بعدها":"جاهز للطالب اللي بعده"); }
       else if(this.lostFrames===12 && !this.hold) this.status("بعّد الجوال شوي: لازم الصفحة كاملة والمربعات السوداء الأربعة داخل الإطار");
