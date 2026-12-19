@@ -101,21 +101,26 @@ dialog h3{margin:0 0 8px}
   html,body{background:#fff!important;color:#000!important;font-size:10.5px;line-height:1.45}
   .brand,.wrap,dialog{display:none!important}
   #print{display:block}
-  .pp .band{background:#1f6fbf;color:#fff;text-align:center;padding:6px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pp .band b{font-size:14px;display:block}
-  .pp .meta{display:flex;justify-content:space-between;background:#eef1f6;padding:5px 8px;margin:5px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pp h4{margin:6px 0 3px;font-size:11.5px;color:#0b3f86}
-  .pp ol{margin:0;padding-inline-start:16px}
-  .pp table{width:100%;border-collapse:collapse;margin-top:3px}
-  .pp th{background:#1f6fbf;color:#fff;padding:4px;font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pp td{border:1px solid #9aa6b8;padding:4px;vertical-align:middle}
-  .pp td.c{text-align:center;white-space:nowrap}
-  .pp .gold{border:1px solid #d6a640;background:#fff8e6;padding:5px 8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pp .foot{display:grid;grid-template-columns:1fr 1fr;border:1px solid #9aa6b8;margin-top:4px}
-  .pp .foot>div{padding:6px 8px}.pp .foot>div+div{border-inline-start:1px solid #9aa6b8}
-  .pp .sg{height:42px;vertical-align:middle}
-  .pp .box{display:inline-block;width:10px;height:10px;border:1px solid #333;vertical-align:middle;margin-inline-end:3px;text-align:center;line-height:9px;font-size:9px}
 }
+  .pp .band{background:#1f6fbf;color:#fff;text-align:center;padding:6px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pp .band b{font-size:14px;display:block}
+.pp .meta{display:flex;justify-content:space-between;background:#eef1f6;padding:5px 8px;margin:5px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pp h4{margin:6px 0 3px;font-size:11.5px;color:#0b3f86}
+.pp ol{margin:0;padding-inline-start:16px}
+.pp table{width:100%;border-collapse:collapse;margin-top:3px}
+.pp th{background:#1f6fbf;color:#fff;padding:4px;font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pp td{border:1px solid #9aa6b8;padding:4px;vertical-align:middle}
+.pp td.c{text-align:center;white-space:nowrap}
+.pp .gold{border:1px solid #d6a640;background:#fff8e6;padding:5px 8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pp .foot{display:grid;grid-template-columns:1fr 1fr;border:1px solid #9aa6b8;margin-top:4px}
+.pp .foot>div{padding:6px 8px}.pp .foot>div+div{border-inline-start:1px solid #9aa6b8}
+.pp .sg{height:42px;vertical-align:middle}
+.pp .box{display:inline-block;width:10px;height:10px;border:1px solid #333;vertical-align:middle;margin-inline-end:3px;text-align:center;line-height:9px;font-size:9px}
+
+.pdfbox{position:fixed;left:-10000px;top:0;width:780px;padding:34px;background:#fff;color:#000;font-size:10.5px;line-height:1.45;direction:rtl}
+.pdfbox .pp .sg{height:42px}
+.codebox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px dashed var(--line,#c9d2e0);border-radius:10px}
+.codebox code{font-size:17px;font-weight:700;letter-spacing:1px;direction:ltr;unicode-bidi:isolate}
 </style>
 </head>
 <body>
@@ -341,7 +346,13 @@ function fromDraft(d){ return {teacher:d.teacher,subject:d.subject,hijri:hijriTe
 /* ===== المعلم: الحالة ===== */
 async function renderMine(){
   const code=localStorage.getItem(MYCODE);
-  if(!code){ $("#view").innerHTML=`<section class="card"><p>لم ترسل تقييمًا من هذا الجهاز بعد.</p><button class="btn pri" onclick="setView('form')">ابدأ التقييم</button></section>`; return; }
+  if(!code){ $("#view").innerHTML=`<section class="card"><p>لم ترسل تقييمًا من هذا الجهاز بعد.</p><button class="btn pri" onclick="setView('form')">ابدأ التقييم</button>
+      <div class="codebox"><span class="small">أرسلت تقييمك من جهاز آخر؟ أدخل رمز تقييمك:</span><input id="cIn" type="text" dir="ltr" autocomplete="off" style="max-width:190px"><button class="btn" id="cGo">فتح تقييمي</button></div><p class="err" id="cErr" role="alert"></p></section>`;
+    $("#cGo").onclick=async()=>{ const c=$("#cIn").value.trim().replace(/\s+/g,""); if(!c) return;
+      const j=await api({action:"mine",code:c}).catch(()=>null);
+      if(!j||!j.ok){ $("#cErr").textContent="الرمز غير صحيح. تأكد منه وأعد المحاولة."; return; }
+      localStorage.setItem(MYCODE,c); renderMine(); };
+    return; }
   $("#view").innerHTML=`<section class="card"><p class="muted">جارٍ التحميل…</p></section>`;
   let j; try{ j=await api({action:"mine",code}); }catch(e){ j=null; }
   if(!j||!j.ok){ $("#view").innerHTML=`<section class="card"><p class="err">${esc(errMsg(j))}</p></section>`; return; }
@@ -355,9 +366,13 @@ async function renderMine(){
       :`<p class="small" style="margin-top:10px">ستطلع الإدارة على تقييمك وشواهدك وتطابقها. يمكنك تعديل تقييمك قبل المطابقة.</p>`}
     <div class="row" style="margin-top:14px">
       <button class="btn pri" id="prMine">طباعة</button>
-      ${done?"":`<button class="btn" id="editMine">تعديل تقييمي</button>`}
-    </div></section>`;
+      ${done?`<button class="btn" id="pdfMine">حفظ PDF</button>`:`<button class="btn" id="editMine">تعديل تقييمي</button>`}
+    </div>
+    <div class="codebox"><span class="small">رمز تقييمك:</span><code>${esc(code)}</code><button class="btn small" id="cpCode">نسخ</button>
+      <span class="small muted" style="flex-basis:100%">احفظه؛ تفتح به تقييمك ونتيجة المطابقة من أي جهاز (تبويب «حالة تقييمي»).</span></div></section>`;
   $("#prMine").onclick=()=>printCard(it);
+  if($("#pdfMine")) $("#pdfMine").onclick=e=>sharePdf(it, e.currentTarget);
+  $("#cpCode").onclick=async e=>{ try{ await navigator.clipboard.writeText(code); e.currentTarget.textContent="تم النسخ"; }catch(_){ prompt("انسخ الرمز:", code); } };
   if($("#editMine")) $("#editMine").onclick=()=>{ const h=String(it.hijri).split("/").map(s=>s.trim());
     saveDraft({subject:it.subject,teacher:it.teacher,hijri:{d:h[0],m:h[1],y:h[2]},scores:it.scores,evidence:it.evidence,sig:it.teacherSig}); setView("form"); };
 }
@@ -438,7 +453,9 @@ function renderMatch(){
     <div class="row" style="margin-top:14px">
       ${done?`<button class="btn" id="reopen">إعادة فتح المطابقة</button>`:`<button class="btn pri" id="saveM">اعتماد المطابقة</button>`}
       <button class="btn" id="prA">طباعة</button>
+      ${done?`<button class="btn pri" id="pdfA">PDF للمعلم</button>`:""}
     </div>
+    ${done?`<p class="small muted" style="margin-top:6px">«PDF للمعلم» يجهّز بطاقة المعلم بعد المطابقة ملف PDF؛ على الجوال تختار واتساب أو البريد وترسلها له مباشرة، وعلى الكمبيوتر ينحفظ الملف.</p>`:""}
     <p class="err" id="mErr" role="alert"></p>
   </section>`;
   $("#back").onclick=()=>{ openItem=null; loadList(); };
@@ -447,6 +464,7 @@ function renderMatch(){
   $("#note").oninput=e=>it.note=e.target.value;
   if($("#signA")) $("#signA").onclick=()=>openSig(url=>{ it.adminSig=url; renderMatch(); });
   $("#prA").onclick=()=>printCard(Object.assign({},it,{admin:done?it.admin:admin.name}));
+  if($("#pdfA")) $("#pdfA").onclick=e=>sharePdf(it, e.currentTarget);
   if($("#saveM")) $("#saveM").onclick=async()=>{
     const e=$("#mErr"); const miss=it.match.findIndex(x=>!x);
     if(miss>=0){ e.textContent=`حدد مطابقة المعيار ${miss+1}.`; return; }
@@ -464,11 +482,12 @@ function renderMatch(){
 }
 
 /* ---------- الطباعة بشكل النموذج الورقي ---------- */
-function printCard(it){
+function printCard(it){ $("#print").innerHTML=cardHTML(it); setTimeout(()=>window.print(),150); }
+function cardHTML(it){
   const done=it.status==="تمت المطابقة", m=it.match||[];
   const box=on=>`<span class="box">${on?"✓":""}</span>`;
   const approved=done?it.approved:"..........";
-  $("#print").innerHTML=`<div class="pp">
+  return `<div class="pp">
     <div class="band"><b>بطاقة التقييم الذاتي الفني للمعلم (المبنية على الشواهد)</b>نموذج ضبط الجودة ومطابقة الأداء الفني الفعلي بالشواهد المادية</div>
     <div class="meta"><span>اسم المعلم: <b>${v(it.teacher)}</b></span><span>التخصص / المادة: <b>${v(it.subject)}</b></span><span>التاريخ: <b>${v(it.hijri)}</b></span></div>
     <h4>تعليمات وضوابط اعتماد التقييم الذاتي (تُقرأ بعناية قبل التعبئة):</h4>
@@ -485,7 +504,35 @@ function printCard(it){
       <div><b>نتيجة مطابقة الإدارة والاعتماد:</b><br>• مجموع تقييم المعلم لنفسه: ( ${tot(it.scores)} / 40 )<br>• مجموع الدرجات المعتمدة بعد فحص الشواهد: ( ${approved} / 40 )<br>
         مدير / وكيل: <b>${done||it.admin?esc(it.admin||""):"............"}</b><br>التوقيع: ${it.adminSig?`<img class="sg" src="${it.adminSig}" alt="">`:"............"}</div>
     </div></div>`;
-  setTimeout(()=>window.print(),150);
+}
+/* the card as a PDF file, to share with the teacher (WhatsApp, email…) or save */
+function loadScript(src){ return new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=no; document.head.appendChild(s); }); }
+async function cardPdf(it){
+  if(!window.html2canvas) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+  if(!window.jspdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  const box=document.createElement("div"); box.className="pdfbox"; box.innerHTML=cardHTML(it); document.body.appendChild(box);
+  try{
+    if(document.fonts&&document.fonts.ready) await document.fonts.ready;
+    await Promise.all([...box.querySelectorAll("img")].map(im=>im.complete?0:new Promise(r=>{ im.onload=im.onerror=r; })));
+    const cv=await html2canvas(box,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});
+    const pdf=new window.jspdf.jsPDF({unit:"mm",format:"a4",compress:true}), W=210, H=297, h=cv.height*W/cv.width;
+    if(h<=H*1.18){ const k=Math.min(1,H/h); pdf.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",(W-W*k)/2,0,W*k,h*k); }
+    else { const per=Math.floor(cv.width*H/W);
+      for(let y=0,p=0;y<cv.height;y+=per,p++){ const c=document.createElement("canvas"); c.width=cv.width; c.height=Math.min(per,cv.height-y);
+        c.getContext("2d").drawImage(cv,0,y,cv.width,c.height,0,0,cv.width,c.height); if(p) pdf.addPage();
+        pdf.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",0,0,W,c.height*W/cv.width); } }
+    return pdf.output("blob");
+  } finally { box.remove(); }
+}
+async function sharePdf(it, btn){
+  const old=btn.textContent; btn.disabled=true; btn.textContent="جارٍ تجهيز الملف…";
+  try{
+    const blob=await cardPdf(it), name=`التقييم الذاتي - ${it.teacher}.pdf`, file=new File([blob],name,{type:"application/pdf"});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file],title:name,text:`بطاقة التقييم الذاتي الفني بعد المطابقة — ${it.teacher}`}); }catch(e){ if(e&&e.name!=="AbortError") throw e; }
+    } else { const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+  }catch(e){ alert("تعذّر تجهيز ملف PDF. جرّب زر «طباعة» واختر «حفظ بتنسيق PDF»."); }
+  btn.disabled=false; btn.textContent=old;
 }
 
 setView(localStorage.getItem(MYCODE)?"mine":"form");
