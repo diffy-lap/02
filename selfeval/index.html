@@ -208,10 +208,6 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const v=x=>x===undefined||x===null||x===""?"......":esc(x);
 const AR=n=>String(n);
-/* تقييمات الإدارة (المتابعة الإدارية للأعمال الفنية) ملفات PDF في مجلد Google Drive خاص؛ تظهر في لوحة الإدارة فقط،
-   ولا تفتح إلا لحسابات Google التي شاركها صاحب المجلد معها */
-const ADMIN_PDF_FOLDER="https://drive.google.com/drive/folders/1G2ipz65FlrcJfe5sEWSXCcJBJeVLzTy_";
-const ADMIN_PDFS={"أحمد بن خالد العرفة": "10M6NOuLJPyEjSHoZ56BkL6dj4FNMA2os", "أحمد بن علي الزهراني": "1nDV4kI-ItNSJzABcmm-VTUREQYmfH4Yp", "أحمد بن علي المطاوعة": "1rxdy3YV3gmM5X_X5wg2Q_BPy2-OhZwKl", "أنور بن محمد آل حميد": "1iBzZ0fz472v4uq6hQWKhw_t_WqJMhfl1", "الوليد بن مطلق البقمي": "1CcS8dyRTSD2eP-KAyFJOTggVbW8xiBLX", "ثامر بن نومان حصوي": "1sJdXOebxnymFJ39YmQYGL4TIDjcGavQI", "حسين بن صالح اليامي": "1Vpg6ILoq_PbRkvucr2BEjvNyxXAZQt_E", "خالد بن حسن دوشي": "1CEp6gTdJhzCZsQTrCcqQ3zfUdlZ6zurG", "خالد بن عبدالله الشمراني": "11v8_9YXPrJbCCZO6NzMopZuZ66VpsCK6", "خالد بن محمد الأسمري": "1Q9IB44r_rF1-8uAqkmCiGaw_oZNaqtOK", "سالم بن علي آل عمر": "1fCYOs6snoqzq_yNXYr7j35zVfcj_lWQ_", "سالم بن فهد المالكي": "1MHf2WRCtvCOlK6eoEI4eBluxwnKf-mf3", "سعد بن عبدالرحمن الغامدي": "1wGz7sltN92YukG2hf5_bRVRj6070D1ic", "سعد بن عيد الأحمري": "1MZPdYpYDDJinCOiZpdf2YDsOoDnhAKw5", "سعود بن خالد النفيعي": "1x1ozPrNGfNnR1PK03XtiXrw3Wu6uqPT0", "سلطان بن سليمان العتيبي": "1CDZb7EDyCV9erM7jjnxvTVgyvIS2nTBU", "سلمان بن عايض العتيبي": "1C0dRKmd3BXfLXgptgCPKNabI6wzax6No", "شامان بن هليل العنزي": "1pq2JO75YEHBTViESnJ2zlEJ30yQMD-X8", "صالح بن عايض الحربي": "1RaNJ8WjL0iNK5XeHADKJcTYRuXD83rp7", "صالح بن عبدالله الشهري": "1K0vn4KxkdgEaJMy3CCcmXvE3I09d2DP3", "صالح بن محمد اليوسف": "1k2-sAx7AqXdE2CHgYrc5Ov9ufEo-mNYj", "عادل بن رزيق الصبحي": "1P8BC6T9bSuCqzZPNqTnw2SFHyWMxzG3h", "عبدالرحمن بن حسن القراش": "1xX6H51ggHLZX8d93FrpGYvm4sSRBAbWh", "عبدالعزيز بن حمد العيسى": "1dn7DFiBM_EpN2NofyzKCtKGAvsU_lFZx", "عبدالكريم بن لافي الرشيدي": "1XNam_9ih7DEO37ipWHK96eOhdfCrCwDH", "عبدالله بن أسعد الفيفي": "1Rn5rYkc7UxYKwonvrn7K2zRdSReBslMk", "عبدالله بن حسين القحطاني": "1kiFGo6hA1kkQolhf_pR-jBX_OI98TvXL", "عبدالله بن حمود المسعود": "1zNHsz11bozVBYpITnU-X0gvvnBOy2eER", "عبدالله بن صالح الجديع": "1qavS7YIB1bEKZ24whXtEEeK-YtXIpwlP", "عبدالله بن فهد الدخيل": "1Fm4rkw2AseIXcGSreOzNwz3tCfHoLci4", "عبدالله عبدالهادي القحطاني": "1aOat05rOJBfQ7XqeeRvYTVWacrNRuCst", "علي بن أحمد جراح": "1BcbIHJCmeqREH2C9L-VzcC9OsLVwEFSp", "علي بن بداح الدوسري": "1FYkHaoHQXYCBtqTsiQ96Tg_a64h-gkpS", "علي بن حاظر الزهراني": "1XG0PRCz829KIBzP550sedigJNKBrMggI", "علي بن سفر الشهراني": "1gh3QiHxxUoT_4-vPWnwQ0zvhm15Jhpl2", "عمر بن محمد الغامدي": "1k_Vq3ML_9J3lFWFagzjbaCNqmRbDO3Ty", "فيصل بن عبدالله الكلثم": "1q4XSFJqAgrQ0YoUSlFAR3TLC0MK-sHKg", "فيصل بن فهد الملحم": "1MDH50uu-W9t0wxZ5kYz33ohwM9KHWNVP", "فيصل بن محمد الشهراني": "11OSzBKnVyQqO7NKswLsMYYBSsNhFfova", "مازن بن أحمد سليماني": "1JVvTicEihhI94uhkvcPciGv5QLZ8m1vg", "محسن بن سلطان القحطاني": "1leb5QF_eWLFxZ-zzHonSOgV9P_Ifnu4Q", "محمد أبوطالب حمدي": "1MLyo96PWtqxzty2fzHWBdCAuI8dyxXiJ", "محمد بن سليمان العميم": "1GqHIDKOqAVg40jiaZlk502d0ALCGGpFp", "معيض بن جبران القحطاني": "162YW5CjA59jNW-gNI8inzVlpKRLMA_Rn", "ملحم بن عبدالله الملحم": "1bs8q8WqksqjeMsA5CSmZsj--jEaJPnY9", "نايف بن حبيب بوخمسين": "185TSM6wNe0hsvYiMSvBRG7qDNejxI-_I", "نضال بن أحمد السبيت": "1hre0x1CMF4SCmXzGuquQ4xdNmtprmi36", "هشام بن سعيد القحطاني": "1NovJSHcIZ5LvaFKvZi2QyG8scHByBNyV", "وليد بن خالد السرحان": "1AzyfzD8MLVwg9n0bl2HpxCS7LtR-rN04"};
 const DRAFT="waed-selfeval-draft", MYCODE="waed-selfeval-code", ADM="waed-selfeval-admin";
 
 /* ---------- الاتصال بالخادم (أو الوضع التجريبي) ---------- */
@@ -234,7 +230,7 @@ function demo(p){   // نفس سلوك الخادم، محفوظ على هذا �
   }
   if(p.action==="mine"){ const it=db.find(x=>x.code===p.code); return it?{ok:true,item:it}:{ok:false,error:"notfound"}; }
   if(p.action==="login") return p.pin==="0000"?{ok:true,token:"demo",name:p.name}:{ok:false,error:"login"};
-  if(p.action==="list") return {ok:true,items:db.slice().reverse()};
+  if(p.action==="list") return {ok:true,items:db.slice().reverse(),adminEvals:JSON.parse(localStorage.getItem("waed-selfeval-demo-adm")||"[]")};
   if(p.action==="match"){ const it=db.find(x=>x.id===p.id); if(!it) return {ok:false,error:"notfound"};
     Object.assign(it,{match:p.match,checks:p.checks,note:p.note,adminSig:p.adminSig,status:"تمت المطابقة",admin:p.adminName,matchedAt:new Date().toISOString(),approved:it.scores.reduce((a,s,i)=>a+(p.match[i]==="m"?+s:0),0)}); save(); return {ok:true,item:it}; }
   if(p.action==="reopen"){ const it=db.find(x=>x.id===p.id); Object.assign(it,{status:"بانتظار المطابقة",approved:"",admin:"",matchedAt:"",adminSig:""}); save(); return {ok:true}; }
@@ -267,7 +263,7 @@ let sigCb=null;
 })();
 
 /* ---------- العرض ---------- */
-let view="form", admin=null, items=[], openItem=null;
+let view="form", admin=null, items=[], openItem=null, adminEvals=[];
 function setView(x){ view=x; $$(".tab").forEach(b=>{ b.classList.toggle("on",b.dataset.v===x); b.setAttribute("aria-selected",b.dataset.v===x); }); render(); }
 $$(".tab").forEach(b=>b.onclick=()=>setView(b.dataset.v));
 function render(){ if(view==="form") renderForm(); else if(view==="mine") renderMine(); else renderAdmin(); }
@@ -407,7 +403,7 @@ async function loadList(){
   $("#view").innerHTML=`<section class="card"><p class="muted">جارٍ التحميل…</p></section>`;
   const j=await api({action:"list",token:admin.token}).catch(()=>null);
   if(!j||!j.ok){ if(j&&j.error==="auth"){ admin=null; sessionStorage.removeItem(ADM); return renderAdmin(); } $("#view").innerHTML=`<section class="card"><p class="err">${esc(errMsg(j))}</p></section>`; return; }
-  items=j.items; drawList();
+  items=j.items; adminEvals=j.adminEvals||[]; drawList();
 }
 function drawList(){
   const p=items.filter(x=>x.status!=="تمت المطابقة"), d=items.filter(x=>x.status==="تمت المطابقة");
@@ -416,14 +412,15 @@ function drawList(){
   const show=filter==="p"?p:d;
   $("#view").innerHTML=`<section class="card">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">تقييمات المعلمين</h2><span class="small muted">${esc(roleOf(admin.name))} · <a href="#" id="out">خروج</a></span></div>
-    <div class="tabs" style="margin-top:10px"><button class="tab ${filter==="p"?"on":""}" data-f="p">بانتظار المطابقة (${p.length})</button><button class="tab ${filter==="d"?"on":""}" data-f="d">تمت المطابقة (${d.length})</button><button class="tab ${filter==="m"?"on":""}" data-f="m">لم يعبّئوا (${miss.length})</button><button class="tab ${filter==="a"?"on":""}" data-f="a">تقييمات الإدارة PDF (${Object.keys(ADMIN_PDFS).length})</button></div>
-    ${filter==="a"?`<p class="small muted" style="margin:0 0 8px">ملفات خاصة بالإدارة في Google Drive، تفتح بحساب Google المصرّح له فقط. <a href="${ADMIN_PDF_FOLDER}" target="_blank" rel="noopener">فتح المجلد كاملًا</a></p>`:""}
+    <div class="tabs" style="margin-top:10px"><button class="tab ${filter==="p"?"on":""}" data-f="p">بانتظار المطابقة (${p.length})</button><button class="tab ${filter==="d"?"on":""}" data-f="d">تمت المطابقة (${d.length})</button><button class="tab ${filter==="m"?"on":""}" data-f="m">لم يعبّئوا (${miss.length})</button><button class="tab ${filter==="a"?"on":""}" data-f="a">تقييم الإدارة (${adminEvals.length})</button></div>
+    ${filter==="a"?`<p class="small muted" style="margin:0 0 8px">نتائج المتابعة الإدارية للأعمال الفنية. تظهر هنا للإدارة فقط، ولا تصل إلى المعلمين.</p>`:""}
     <input id="q" placeholder="بحث باسم المعلم أو المادة" style="margin-bottom:10px">
-    <div class="list" id="lst">${filter==="a"?SPECS.flatMap(sp=>sp.teachers.filter(t=>ADMIN_PDFS[t]).map(t=>`<a class="item" target="_blank" rel="noopener" href="https://drive.google.com/file/d/${ADMIN_PDFS[t]}/view" data-s="${esc(t+" "+sp.name)}"><span><b>${esc(t)}</b><br><span class="small muted">${esc(sp.name)}</span></span><span class="small">فتح PDF</span></a>`)).join(""):filter==="m"?(miss.length?miss.map(x=>`<div class="item" data-s="${esc(x.t+" "+x.s)}"><span><b>${esc(x.t)}</b><br><span class="small muted">${esc(x.s)}</span></span></div>`).join(""):`<p class="muted">عبّأ جميع المعلمين.</p>`):show.length?show.map(x=>`<button class="item" data-id="${esc(x.id)}" data-s="${esc(x.teacher+" "+x.subject)}"><span><b>${esc(x.teacher)}</b><br><span class="small muted">${esc(x.subject)} · ${esc(x.hijri)}</span></span><span class="r">تقييمه ${x.total}/40${x.status==="تمت المطابقة"?` · المعتمد <b>${x.approved}/40</b>`:""}</span></button>`).join(""):`<p class="muted">لا يوجد.</p>`}</div>
+    <div class="list" id="lst">${filter==="a"?(adminEvals.length?adminEvals.map(x=>`<button class="item" data-ae="${esc(x.teacher)}" data-s="${esc(x.teacher+" "+(x.subject||""))}"><span><b>${esc(x.teacher)}</b><br><span class="small muted">${esc(x.subject||"")} · ${esc(x.evaluator||"")}</span></span><span class="pill d">${fmt(x.admTot)} / 40</span></button>`).join(""):`<p class="muted">لا توجد تقييمات للإدارة بعد.</p>`):filter==="m"?(miss.length?miss.map(x=>`<div class="item" data-s="${esc(x.t+" "+x.s)}"><span><b>${esc(x.t)}</b><br><span class="small muted">${esc(x.s)}</span></span></div>`).join(""):`<p class="muted">عبّأ جميع المعلمين.</p>`):show.length?show.map(x=>`<button class="item" data-id="${esc(x.id)}" data-s="${esc(x.teacher+" "+x.subject)}"><span><b>${esc(x.teacher)}</b><br><span class="small muted">${esc(x.subject)} · ${esc(x.hijri)}</span></span><span class="r">تقييمه ${x.total}/40${x.status==="تمت المطابقة"?` · المعتمد <b>${x.approved}/40</b>`:""}</span></button>`).join(""):`<p class="muted">لا يوجد.</p>`}</div>
   </section>`;
   $("#out").onclick=e=>{ e.preventDefault(); admin=null; sessionStorage.removeItem(ADM); renderAdmin(); };
   $$("[data-f]").forEach(b=>b.onclick=()=>{ filter=b.dataset.f; drawList(); });
   $("#q").oninput=e=>{ const q=e.target.value.trim(); $$("#lst .item").forEach(b=>b.hidden=q&&!b.dataset.s.includes(q)); };
+  $$("[data-ae]").forEach(b=>b.onclick=()=>renderAdminEval(b.dataset.ae));
   $$("[data-id]").forEach(b=>b.onclick=()=>{ openItem=JSON.parse(JSON.stringify(items.find(x=>x.id===b.dataset.id))); openItem.match=openItem.match&&openItem.match.length?openItem.match:Array(8).fill(""); openItem.checks=openItem.checks||[]; renderMatch(); });
 }
 function renderMatch(){
@@ -489,6 +486,40 @@ function renderMatch(){
 
 /* ---------- الطباعة بشكل النموذج الورقي ---------- */
 function printCard(it){ $("#print").innerHTML=cardHTML(it); setTimeout(()=>window.print(),150); }
+/* تقييم الإدارة (من ملف المتابعة الإدارية) — للإدارة فقط */
+const fmt=x=>x==null||x===""?"....":(Math.round(x*10)/10).toString();
+function adminEvalItem(t){
+  const ae=adminEvals.find(x=>x.teacher===t)||{}, site=items.find(x=>x.teacher===t);
+  return Object.assign({teacher:t,subject:ae.subject,hijri:"",scores:Array(8).fill(null),evidence:[]}, site||{}, ae, {teacher:t, hasSelf:!!site, adminSig:""});
+}
+function adminCardHTML(it){
+  return `<div class="pp">
+    <div class="band"><b>بطاقة التقييم الذاتي الفني للمعلم (المبنية على الشواهد)</b>نموذج ضبط الجودة ومطابقة الأداء الفني الفعلي بالشواهد المادية</div>
+    <div class="meta"><span>اسم المعلم: <b>${v(it.teacher)}</b></span><span>التخصص / المادة: <b>${v(it.subject)}</b></span><span>التاريخ: <b>${v(it.hijri)}</b></span></div>
+    <h4>أولًا: مصفوفة التقييم الذاتي والشواهد وتقييم الإدارة</h4>
+    <table><thead><tr><th>م</th><th>المعيار الفني</th><th>مؤشر الأداء القابل للقياس</th><th>تقييم المعلم<br>(من 5)</th><th>الشاهد المادي الملموس</th><th>تقييم الإدارة<br>(من 5)</th></tr></thead>
+    <tbody>${CRIT.map((c,i)=>`<tr><td class="c">${i+1}</td><td>${esc(c.s)}</td><td>${esc(c.i)}</td><td class="c">${it.scores[i]==null?"....":it.scores[i]} / 5</td><td>${it.hasSelf?c.p((it.evidence||[])[i]||{}):"—"}</td><td class="c"><b>${fmt((it.adm||[])[i])}</b> / 5</td></tr>`).join("")}</tbody></table>
+    ${it.hasSelf?"":`<p class="small" style="color:var(--bad);margin:4px 0 0">لم يعبّئ المعلم التقييم الذاتي في البوابة.</p>`}
+    <h4>ثانيًا: نتيجة تقييم الإدارة (المتابعة الإدارية للأعمال الفنية)</h4>
+    <div class="gold"><p style="margin:0"><b>المقيّم:</b> ${esc(it.evaluator||"......")} &nbsp;&nbsp; <b>تاريخ المتابعة:</b> ${esc(it.adate||"......")} &nbsp;&nbsp; <b>الصف / الفصل الدراسي:</b> ${esc(it.grade||"")}${it.term?" — "+esc(it.term):""}</p>
+      <p style="margin:3px 0 0"><b>جوانب التميز:</b> ${it.strengths?esc(it.strengths):"—"}</p>
+      <p style="margin:3px 0 0"><b>جوانب التطوير والتحسين:</b> ${it.improve?esc(it.improve):"—"}</p></div>
+    <h4>ثالثًا: النتيجة</h4>
+    <div class="foot">
+      <div><b>المعلم:</b> ${v(it.teacher)}<br>• مجموع تقييم المعلم لنفسه: ( ${it.hasSelf?tot(it.scores):"...."} / 40 )<br>التوقيع: ${it.teacherSig?`<img class="sg" src="${it.teacherSig}" alt="">`:"............"}</div>
+      <div><b>نتيجة تقييم الإدارة:</b><br>• مجموع تقييم الإدارة: ( <b>${fmt(it.admTot)}</b> / 40 )<br>• المكافئ من 100: ( <b>${fmt(it.adm100)}</b> )<br>المقيّم: <b>${esc(it.evaluator||"............")}</b><br>التوقيع: ............</div>
+    </div></div>`;
+}
+function renderAdminEval(t){
+  const it=adminEvalItem(t);
+  $("#view").innerHTML=`<section class="card">
+    <div class="row" style="justify-content:space-between"><button class="btn small" id="back">→ القائمة</button><span class="pill d">تقييم الإدارة: ${fmt(it.admTot)} / 40</span></div>
+    <div style="overflow-x:auto;margin-top:10px">${adminCardHTML(it)}</div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="pdfE">حفظ PDF</button></div>
+  </section>`;
+  $("#back").onclick=()=>drawList();
+  $("#pdfE").onclick=e=>sharePdf(it, e.currentTarget, adminCardHTML, `تقييم الإدارة - ${it.teacher}.pdf`);
+}
 function cardHTML(it){
   const done=it.status==="تمت المطابقة", m=it.match||[];
   const box=on=>`<span class="box">${on?"✓":""}</span>`;
@@ -513,10 +544,10 @@ function cardHTML(it){
 }
 /* the card as a PDF file, to share with the teacher (WhatsApp, email…) or save */
 function loadScript(src){ return new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=no; document.head.appendChild(s); }); }
-async function cardPdf(it){
+async function cardPdf(it, tpl){
   if(!window.html2canvas) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
   if(!window.jspdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-  const box=document.createElement("div"); box.className="pdfbox"; box.innerHTML=cardHTML(it); document.body.appendChild(box);
+  const box=document.createElement("div"); box.className="pdfbox"; box.innerHTML=(tpl||cardHTML)(it); document.body.appendChild(box);
   try{
     if(document.fonts&&document.fonts.ready) await document.fonts.ready;
     await Promise.all([...box.querySelectorAll("img")].map(im=>im.complete?0:new Promise(r=>{ im.onload=im.onerror=r; })));
@@ -530,10 +561,10 @@ async function cardPdf(it){
     return pdf.output("blob");
   } finally { box.remove(); }
 }
-async function sharePdf(it, btn){
+async function sharePdf(it, btn, tpl, fname){
   const old=btn.textContent; btn.disabled=true; btn.textContent="جارٍ تجهيز الملف…";
   try{
-    const blob=await cardPdf(it), name=`التقييم الذاتي - ${it.teacher}.pdf`, file=new File([blob],name,{type:"application/pdf"});
+    const blob=await cardPdf(it, tpl), name=fname||`التقييم الذاتي - ${it.teacher}.pdf`, file=new File([blob],name,{type:"application/pdf"});
     if(navigator.canShare && navigator.canShare({files:[file]})){
       try{ await navigator.share({files:[file],title:name,text:`بطاقة التقييم الذاتي الفني بعد المطابقة — ${it.teacher}`}); }catch(e){ if(e&&e.name!=="AbortError") throw e; }
     } else { const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
