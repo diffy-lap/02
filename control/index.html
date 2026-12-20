@@ -757,9 +757,15 @@ $("seedBtn").onclick = ()=>{ if (confirm("استبدال البيانات الح
 $("clearBtn").onclick = ()=>{ if (confirm("مسح كل البيانات والبدء من الصفر؟")){ S = blank(); S.day = 0; DAY = 0; save(); $("dayPick").value = 0; renderAll(); toast("بدأت من الصفر — يوم الأحد"); } };
 $("ctrlWho").innerHTML = CONTROL.map(n=>`<option>${esc(n)}</option>`).join("");
 
-S = load(); if (!S) seed();
+const Q = new URLSearchParams(location.search);
+if (Q.has("start")){
+  // رابط البدء: يوم الأحد من الصفر على آيباد الكنترول، ثم يُزال من العنوان حتى لا يمسح التقدم عند التحديث
+  S = blank(); S.day = 0; save();
+  history.replaceState(null, "", location.pathname + "?kiosk");
+} else { S = load(); if (!S) seed(); }
 DAY = S.day ?? 2; $("dayPick").value = DAY;
-renderAll();
+if (Q.has("start") || Q.has("kiosk")) document.querySelector('[data-role="kiosk"]').click();
+else renderAll();
 </script>
 </body>
 </html>
