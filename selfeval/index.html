@@ -228,7 +228,8 @@ function demo(p){   // نفس سلوك الخادم، محفوظ على هذا �
     const o={id:it?it.id:"T-"+code.slice(0,4).toUpperCase(),at:new Date().toISOString(),teacher:p.teacher,subject:p.subject,hijri:p.hijri,total:tot(p.scores),status:"بانتظار المطابقة",approved:"",admin:"",matchedAt:"",scores:p.scores,evidence:p.evidence,match:[],checks:[],note:"",teacherSig:p.teacherSig,adminSig:"",code};
     if(it) Object.assign(it,o); else db.push(o); save(); return {ok:true,code,id:o.id};
   }
-  if(p.action==="mine"){ const it=db.find(x=>x.code===p.code); return it?{ok:true,item:it}:{ok:false,error:"notfound"}; }
+  if(p.action==="mine"){ const it=db.find(x=>x.code===p.code); if(!it) return {ok:false,error:"notfound"};
+    return {ok:true,item:{id:it.id,teacher:it.teacher,subject:it.subject,hijri:it.hijri,total:it.total,scores:it.scores,evidence:it.evidence,teacherSig:it.teacherSig,locked:it.status==="تمت المطابقة"}}; }
   if(p.action==="login") return p.pin==="0000"?{ok:true,token:"demo",name:p.name}:{ok:false,error:"login"};
   if(p.action==="list") return {ok:true,items:db.slice().reverse(),adminEvals:JSON.parse(localStorage.getItem("waed-selfeval-demo-adm")||"[]")};
   if(p.action==="match"){ const it=db.find(x=>x.id===p.id); if(!it) return {ok:false,error:"notfound"};
@@ -236,7 +237,7 @@ function demo(p){   // نفس سلوك الخادم، محفوظ على هذا �
   if(p.action==="reopen"){ const it=db.find(x=>x.id===p.id); Object.assign(it,{status:"بانتظار المطابقة",approved:"",admin:"",matchedAt:"",adminSig:""}); save(); return {ok:true}; }
   return {ok:false,error:"bad"};
 }
-const ERR={incomplete:"أكمل جميع البيانات المطلوبة.",signature:"أضف التوقيع.",locked:"تمت مطابقة تقييمك، ولا يمكن تعديله إلا بعد أن تعيد الإدارة فتحه.",notfound:"لم يُعثر على التقييم.",login:"الرقم السري غير صحيح.",auth:"انتهت الجلسة، سجّل الدخول مرة أخرى.",bad:"حدث خطأ."};
+const ERR={incomplete:"أكمل جميع البيانات المطلوبة.",signature:"أضف التوقيع.",locked:"أُغلق تعديل تقييمك. للتعديل تواصل مع الإدارة.",notfound:"لم يُعثر على التقييم.",login:"الرقم السري غير صحيح.",auth:"انتهت الجلسة، سجّل الدخول مرة أخرى.",bad:"حدث خطأ."};
 const errMsg=j=>ERR[j&&j.error]||"تعذّر الاتصال، تحقق من الإنترنت وحاول مرة أخرى.";
 
 /* ---------- التاريخ الهجري ---------- */
@@ -357,20 +358,22 @@ async function renderMine(){
   $("#view").innerHTML=`<section class="card"><p class="muted">جارٍ التحميل…</p></section>`;
   let j; try{ j=await api({action:"mine",code}); }catch(e){ j=null; }
   if(!j||!j.ok){ $("#view").innerHTML=`<section class="card"><p class="err">${esc(errMsg(j))}</p></section>`; return; }
-  const it=j.item, done=it.status==="تمت المطابقة";
+  /* المعلم يرى صفحته التي عبّأها فقط؛ نتيجة المطابقة وتقييم الإدارة لا تظهر له */
+  const raw=j.item, locked=!!raw.locked||raw.status==="تمت المطابقة";
+  const it={id:raw.id,teacher:raw.teacher,subject:raw.subject,hijri:raw.hijri,total:raw.total,scores:raw.scores,evidence:raw.evidence,teacherSig:raw.teacherSig,match:[],checks:[],note:"",status:"تم الإرسال",admin:"",adminSig:""};
   $("#view").innerHTML=`<section class="card">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(it.teacher)} — ${esc(it.subject)}</h2><span class="pill ${done?"d":"p"}">${esc(it.status)}</span></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(it.teacher)} — ${esc(it.subject)}</h2><span class="pill d">تم الإرسال</span></div>
     <p class="small muted">رقم التقييم: ${esc(it.id)} · التاريخ: ${esc(it.hijri)}</p>
-    <div class="tot"><div>مجموع تقييمي لنفسي<b>${it.total} / 40</b></div>${done?`<div>المجموع المعتمد بعد فحص الشواهد<b>${it.approved} / 40</b></div>`:""}</div>
-    ${done?`<p class="small" style="margin-top:10px">طابقه: ${esc(it.admin)}</p>${it.note?`<p class="evshow"><b>ملاحظات الإدارة:</b> ${esc(it.note)}</p>`:""}
-      ${CRIT.map((c,i)=>`<div class="evshow">${i+1}. ${esc(c.s)}: تقييمي ${it.scores[i]}/5 — ${it.match[i]==="m"?'<b class="ok">مطابق</b>':'<b style="color:var(--bad)">غير مطابق (أُسقطت درجة البند)</b>'}</div>`).join("")}`
-      :`<p class="small" style="margin-top:10px">ستطلع الإدارة على تقييمك وشواهدك وتطابقها. يمكنك تعديل تقييمك قبل المطابقة.</p>`}
+    <div class="tot"><div>مجموع تقييمي لنفسي<b>${it.total} / 40</b></div></div>
+    ${CRIT.map((c,i)=>`<div class="evshow">${i+1}. ${esc(c.s)}: تقييمي ${it.scores[i]}/5</div>`).join("")}
+    <p class="small" style="margin-top:10px">${locked?"أُغلق تعديل تقييمك. للتعديل تواصل مع الإدارة.":"وصل تقييمك إلى الإدارة. يمكنك تعديله ما دام التعديل مفتوحًا."}</p>
     <div class="row" style="margin-top:14px">
       <button class="btn pri" id="prMine">طباعة</button>
-      ${done?`<button class="btn" id="pdfMine">حفظ PDF</button>`:`<button class="btn" id="editMine">تعديل تقييمي</button>`}
+      <button class="btn" id="pdfMine">حفظ PDF</button>
+      ${locked?"":`<button class="btn" id="editMine">تعديل تقييمي</button>`}
     </div>
     <div class="codebox"><span class="small">رمز تقييمك:</span><code>${esc(code)}</code><button class="btn small" id="cpCode">نسخ</button>
-      <span class="small muted" style="flex-basis:100%">احفظه؛ تفتح به تقييمك ونتيجة المطابقة من أي جهاز (تبويب «حالة تقييمي»).</span></div></section>`;
+      <span class="small muted" style="flex-basis:100%">احفظه؛ تفتح به تقييمك من أي جهاز (تبويب «حالة تقييمي»).</span></div></section>`;
   $("#prMine").onclick=()=>printCard(it);
   if($("#pdfMine")) $("#pdfMine").onclick=e=>sharePdf(it, e.currentTarget);
   $("#cpCode").onclick=async e=>{ try{ await navigator.clipboard.writeText(code); e.currentTarget.textContent="تم النسخ"; }catch(_){ prompt("انسخ الرمز:", code); } };
