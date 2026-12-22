@@ -672,7 +672,8 @@ OMR.readEmb=function(img, ex, maxSide){
     const idr=idResolve(digits.join(""), idScores);
     Object.assign(out,{id:idr.id, idRaw:digits.join(""), idCands:idr.cands, idUnsure:idr.unsure, idNote:idr.note}); out.L.id=idL;
   }
-  if(answers.filter(a=>a<0).length>=Math.max(3,code.count*0.6)) return {ok:false, reason:"unclear", G};
+  /* no "unclear" rejection here: the corners, the page code (with parity) and the exact count of row squares already prove
+     the page was located correctly, so many blank or double-shaded questions are the student's doing. They go to review. */
   return out;
 };
 /* one student's pages, collected photo by photo until every question has been read */
