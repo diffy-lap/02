@@ -439,6 +439,7 @@ const STAGES = [
   { k:"recv",     label:"استلام مظاريف اللجان",   short:"استلام\nالمظاريف" },
   { k:"essay",    label:"تصحيح المقالي",          short:"تصحيح\nالمقالي" },
   { k:"auto",     label:"التصحيح الآلي",          short:"التصحيح\nالآلي" },
+  { k:"analyzed", label:"الانتهاء من التحليل",     short:"الانتهاء من\nالتحليل" },
   { k:"analysis", label:"إرسال التحليل للإشراف",   short:"إرسال التحليل\nللإشراف" },
   { k:"audit",    label:"التدقيق",               short:"التدقيق" },
   { k:"closed",   label:"إغلاق المادة",           short:"إغلاق\nالمادة" }
@@ -561,12 +562,12 @@ function seed(){
     const papers = Object.values(s.recv).reduce((a,x)=>a+x.papers,0), absent = Object.values(s.recv).reduce((a,x)=>a+x.absent,0);
     s.essayStart = stamp(ex.day, fromMin(m), ex.t[0], { sig:`fake:${sigN++}`, papers, absent, by:ctl() });
     addLog(s.essayStart, `استُدعي لتصحيح المقالي واستلم ${papers} ورقة — ${ex.name}`, ex.id);
-    const steps = ex.day===0 ? ["essay","auto","analysis","audit","closed"] : ex.id==="c1" ? ["essay","auto","analysis"] : ex.id==="f2" ? ["essay"] : [];
+    const steps = ex.day===0 ? ["essay","auto","analyzed","analysis","audit","closed"] : ex.id==="c1" ? ["essay","auto","analyzed","analysis"] : ex.id==="n3" ? ["essay","auto"] : ex.id==="f2" ? ["essay"] : [];
     let d = ex.day;
     steps.forEach((k,i)=>{
       m += 50 + Math.floor(r()*70);
       if (m > 13*60+30){ d = Math.min(2, d+1); m = 7*60+40 + Math.floor(r()*60); }
-      const who = (k==="essay"||k==="auto") ? ex.t[i % ex.t.length] : k==="closed" ? CHAIR : ctl();
+      const who = (k==="essay"||k==="auto"||k==="analyzed") ? ex.t[i % ex.t.length] : k==="closed" ? CHAIR : ctl();
       s[k] = stamp(d, fromMin(m), who); addLog(s[k], `${stageLabel(k)} — ${ex.name}`, ex.id);
     });
   });
@@ -603,7 +604,7 @@ function info(ex){
   const reps = Object.keys(s.reps).length;
   const done = {
     env:!!s.env, sort:!!s.sort, dist: sups.every(sp=>s.dist && s.dist[sp.name]), recv: recS.length===sups.length,
-    essay:!!s.essay, auto:!!s.auto, analysis:!!s.analysis, audit:!!s.audit, closed:!!s.closed
+    essay:!!s.essay, auto:!!s.auto, analyzed:!!s.analyzed, analysis:!!s.analysis, audit:!!s.audit, closed:!!s.closed
   };
   const cur = (STAGES.find(x=>!done[x.k])||{}).k || null;
   return { s, list, sups, recS, got, absent, papers, reps, done, cur };
@@ -714,7 +715,7 @@ function openExamDetail(id){
     `<span>بلاغات الغياب</span><b class="num">${nf(I.reps)} من ${nf(I.list.length)} لجنة — موقّعة من المراقب والملاحظ</b>`,
     `<span>استلام الأوراق</span><b style="font-weight:500">${I.sups.map(sp=>{ const r = s.recv[sp.name]; return `${esc(sp.name)}: ${r?`<span class="num">${r.time}</span> · من ${r.from} إلى ${r.to} · ${nf(r.papers)} ورقة · ${nf(r.absent)} غياب`:"—"}`; }).join("<br>")}</b>`,
     line("استدعاء المعلم للتصحيح", s.essayStart),
-    ...["essay","auto","analysis","audit","closed"].map(k=>line(stageLabel(k), s[k]))
+    ...["essay","auto","analyzed","analysis","audit","closed"].map(k=>line(stageLabel(k), s[k]))
   ].join("");
   const sigs = [s.env&&s.env.sig?`<figure><img src="${sigSrc(s.env.sig)}" alt="توقيع ${esc(s.env.who)}"><figcaption>فتح المظروف — ${esc(s.env.who)}</figcaption></figure>`:"",
                 s.essayStart&&s.essayStart.sig?`<figure><img src="${sigSrc(s.essayStart.sig)}" alt="توقيع ${esc(s.essayStart.who)}"><figcaption>استلام الأوراق للتصحيح — ${esc(s.essayStart.who)}</figcaption></figure>`:""].join("");
@@ -744,8 +745,9 @@ function printDoc(title, orient, pages){
   .bar span{flex:1}
   .bar button{border:0;border-radius:10px;padding:8px 16px;font:inherit;font-weight:700;background:#fff;color:#07277A;cursor:pointer}
   .page{background:#fff;width:${land?"277mm":"190mm"};min-height:${land?"190mm":"277mm"};margin:14px auto;padding:8mm 10mm;display:flex;flex-direction:column;box-shadow:0 2px 12px rgba(0,0,0,.12)}
-  .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #8F6BFF;padding-bottom:4px;margin-bottom:6px;font-size:11px;color:#47526E}
-  .hd b{display:block;font-size:14px;color:#0E1A3A}
+  .hd{display:flex;justify-content:flex-start;margin-bottom:6px}
+  .hd .logo{height:${land?"15mm":"14mm"};width:auto}
+  .curve{display:block;width:100%;height:auto;margin-top:6px}
   h1{text-align:center;font-size:18px;margin:2px 0}
   .term{text-align:center;color:#C0263F;font-weight:600;font-size:13px;margin:0 0 6px}
   .intro{text-align:center;font-size:14px;margin:4px 0 10px}
@@ -766,22 +768,27 @@ function printDoc(title, orient, pages){
   .members{margin:6px 0;font-size:13px}
   .members h3{text-align:center;font-size:14px;margin:4px 0 8px;text-decoration:underline}
   .members div{display:flex;justify-content:space-around;flex-wrap:wrap;gap:6px 24px}
-  .foot{margin-top:auto;display:flex;justify-content:space-between;padding:14px 30px 0;font-size:13px}
-  .foot div{display:grid;gap:16px;text-align:center;color:#1F3A93}
-  .foot span{color:#0E1A3A;border-top:1px dotted #0E1A3A;padding-top:2px;min-width:180px}
+  .foot{margin-top:auto;display:flex;justify-content:space-between;padding:14px 50px 0;font-size:13px}
+  .foot div{display:grid;gap:6px;text-align:center}
+  .foot em{font-style:normal;color:#2E4A9E;font-size:12px}
+  .foot span{color:#0E1A3A;font-size:14px}
   .cover{justify-content:center;text-align:center}
   .cover h1{font-size:34px;margin-bottom:22px}
   .cover p{font-size:22px;margin:8px 0;font-weight:600}
   .demo{text-align:center;color:#B26A00;font-size:10px;margin-top:6px}
   .empty{color:#5F6A85}
-  @media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:0;break-after:page}.foot{margin-top:14px}.cover{min-height:180mm}.page:last-child{break-after:auto}}
+  @media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;width:auto;height:${land?"186mm":"273mm"};overflow:hidden;padding:0;break-after:page}.page:last-child{break-after:auto}}
   </style></head><body><div class="bar"><span>${title}</span><button onclick="print()">طباعة / حفظ PDF</button></div>
   ${pages.join("")}
   <script>window.onload=()=>setTimeout(()=>print(),600)<\/script></body></html>`);
   w.document.close();
 }
-const pHead = name => `<div class="hd"><div><b>ثانوية الدفي</b>كنترول الاختبارات النهائية</div><div style="text-align:left"><b>${name}</b>${TERM}</div></div>`;
-const pFoot = `<div class="foot"><div>رئيس اللجنة<span>الاسم والتوقيع</span></div><div>مدير المدرسة<span>الاسم والتوقيع</span></div></div><div class="demo">نسخة تجريبية — الأسماء والتوقيعات وهمية</div>`;
+// الشعار والخط السفلي من النماذج الورقية، يظهران في المطبوعات فقط
+const ASSET = new URL("print/", location.href).href;
+// أسماء الاعتماد كما في النماذج الورقية
+const SIGN_CHAIR = "عبدالله بن عادل الحمد", SIGN_PRINCIPAL = "د. مشعل بن سعد السليمي";
+const pHead = name => `<div class="hd"><img class="logo" src="${ASSET}logo.png" alt="الهيئة الملكية للجبيل وينبع"></div>`;
+const pFoot = `<div class="foot"><div><em>رئيس اللجنة</em><span>${SIGN_CHAIR}</span></div><div><em>مدير مدرسة الدفي الثانوية</em><span>${SIGN_PRINCIPAL}</span></div></div><img class="curve" src="${ASSET}curve.png" alt=""><div class="demo">نسخة تجريبية — أسماء المعلمين والطلاب والتوقيعات وهمية</div>`;
 const pCover = (title, sub) => `<section class="page cover">${pHead(title)}<div style="margin:auto 0"><h1>${title}</h1>${sub.map(x=>`<p>${x}</p>`).join("")}</div>${pFoot}</section>`;
 const sigImg = v => v ? `<img src="${sigSrc(v)}" alt="">` : "";
 
@@ -811,16 +818,21 @@ function formDelivery(){
       ${pFoot}</section>`]);
 }
 function formAbsence(){
-  const pages = GRADES.map((g,gi)=>{
+  const PER = 18, pages = [];
+  GRADES.forEach((g,gi)=>{
     const exs = EXAMS.filter(e=>e.g===gi).sort(exOrder), who = {};
     exs.forEach(ex=>Object.entries((S.ex[ex.id]||{}).abs||{}).forEach(([seat])=>{ (who[seat] = who[seat] || new Set()).add(ex.id); }));
     const seats = Object.keys(who).map(Number).sort((a,b)=>a-b);
-    const rows = seats.length ? seats.map((seat,i)=>`<tr><td>${i+1}</td><td class="start">${esc(SEAT[seat].name)}</td><td>${seat}</td><td>${SEAT[seat].c}</td>${exs.map(ex=>who[seat].has(ex.id)?`<td class="ab">غ</td>`:"<td></td>").join("")}<td></td></tr>`).join("")
-      : `<tr><td colspan="${exs.length+5}" class="empty">لا يوجد غياب مسجّل</td></tr>`;
+    const head = `<thead><tr><th style="width:4%">م</th><th>اسم الطالب</th><th style="width:9%">رقم الجلوس</th><th style="width:6%">اللجنة</th>${exs.map(ex=>`<th>${esc(ex.name)}<br><small style="color:#cfe">${DAYS[ex.day].name}</small></th>`).join("")}<th style="width:12%">ملاحظة</th></tr></thead>`;
     const tot = `<tr><th colspan="4">عدد الغائبين</th>${exs.map(ex=>`<th>${nf(Object.keys((S.ex[ex.id]||{}).abs||{}).length)}</th>`).join("")}<th></th></tr>`;
-    return `<section class="page">${pHead(`كشف الغياب اليومي (الصف ${g})`)}<h1>كشف الغياب اليومي — الصف ${g}</h1>
-      <table><thead><tr><th style="width:4%">م</th><th>اسم الطالب</th><th style="width:9%">رقم الجلوس</th><th style="width:6%">اللجنة</th>${exs.map(ex=>`<th>${esc(ex.name)}<br><small style="color:#cfe">${DAYS[ex.day].name}</small></th>`).join("")}<th style="width:12%">ملاحظة</th></tr></thead><tbody>${rows}${tot}</tbody></table>
-      ${pFoot}</section>`;
+    const chunks = []; for (let i=0;i<seats.length;i+=PER) chunks.push(seats.slice(i,i+PER)); if (!chunks.length) chunks.push([]);
+    chunks.forEach((ch,ci)=>{
+      const rows = ch.length ? ch.map((seat,i)=>`<tr><td>${ci*PER+i+1}</td><td class="start">${esc(SEAT[seat].name)}</td><td>${seat}</td><td>${SEAT[seat].c}</td>${exs.map(ex=>who[seat].has(ex.id)?`<td class="ab">غ</td>`:"<td></td>").join("")}<td></td></tr>`).join("")
+        : `<tr><td colspan="${exs.length+5}" class="empty">لا يوجد غياب مسجّل</td></tr>`;
+      const pg = chunks.length > 1 ? ` <small style="font-size:12px;color:#5F6A85">(${ci+1} من ${chunks.length})</small>` : "";
+      pages.push(`<section class="page">${pHead()}<h1>كشف الغياب اليومي — الصف ${g}${pg}</h1>
+        <table>${head}<tbody>${rows}${ci===chunks.length-1?tot:""}</tbody></table>${pFoot}</section>`);
+    });
   });
   printDoc("كشف الغياب اليومي", "landscape", pages);
 }
@@ -837,7 +849,7 @@ function formFollow(){
   printDoc("كشف متابعة تصحيح ورصد مواد اختبار", "portrait", [`<section class="page">${pHead("كشف متابعة تصحيح ورصد")}<h1>كشف متابعة تصحيح ورصد مواد اختبار</h1><p class="term">${TERM}</p>${t}${pFoot}</section>`]);
 }
 function formSupervision(){
-  const t = gradeTables([["q","إرسال نموذج الأسئلة والإجابة"],["p","طباعة التحليل"],["t","تحليل المعلم"],["a","اعتماد التحليل"],["analysis","إرسال التحليل"]], (ex,k)=>k==="analysis"?dShort((S.ex[ex.id]||{}).analysis):"");
+  const t = gradeTables([["q","إرسال نموذج الأسئلة والإجابة"],["p","طباعة التحليل"],["t","تحليل المعلم"],["a","اعتماد التحليل"],["analysis","إرسال التحليل"]], (ex,k)=>k==="t"?dShort((S.ex[ex.id]||{}).analyzed):k==="analysis"?dShort((S.ex[ex.id]||{}).analysis):"");
   printDoc("متابعة ملف الإشراف", "portrait", [`<section class="page">${pHead("متابعة ملف الإشراف")}<h1>متابعة ملف الإشراف</h1><p class="term">${TERM}</p>${t}${pFoot}</section>`]);
 }
 function printForm(k){
@@ -856,7 +868,7 @@ function renderKiosk(){
   $("exPills").innerHTML = todays.map(e=>{ const I = info(e); return `<button aria-pressed="${e.id===CUR_EX}" data-pick="${e.id}">${esc(e.name)}<small>${I.done.closed?"أُغلقت":I.cur?stageLabel(I.cur):""}</small></button>`; }).join("");
   if (!CUR_EX){ $("flow").innerHTML = `<div class="empty">لا توجد اختبارات في هذا اليوم.</div>`; return; }
   const ex = exBy(CUR_EX), I = info(ex), s = I.s;
-  const order = ["env","sort","dist","recv","essayStart","essay","auto","analysis","audit","closed"];
+  const order = ["env","sort","dist","recv","essayStart","essay","auto","analyzed","analysis","audit","closed"];
   const isDone = k => k==="essayStart" ? !!s.essayStart : I.done[k];
   const curK = order.find(k=>!isDone(k));
   const card = (k, n, title, meta, body) => {
@@ -893,9 +905,10 @@ function renderKiosk(){
   const simple = (k,n,title,hint,btn) => card(k,n,title, s[k]?doneMeta(s[k]):hint, `<button class="big ${k==="closed"?"okb":""}" data-do="${k}">${btn}</button>`);
   h += simple("essay",6,"انتهاء تصحيح المقالي","يعلّم الكنترول عند انتهاء المعلم من تصحيح الأسئلة المقالية","انتهى تصحيح المقالي");
   h += simple("auto",7,"التصحيح الآلي","تصحيح أوراق الاختيار من متعدد ورصد الدرجات","انتهى التصحيح الآلي");
-  h += simple("analysis",8,"إرسال التحليل للإشراف","إرسال تحليل نتائج المادة للإشراف","أُرسل التحليل للإشراف");
-  h += simple("audit",9,"التدقيق","مراجعة الرصد ومطابقة الأوراق والدرجات","اكتمل التدقيق");
-  h += simple("closed",10,"إغلاق المادة","يعتمده رئيس اللجنة بعد التدقيق","إغلاق المادة");
+  h += simple("analyzed",8,"الانتهاء من التحليل","إنهاء تحليل نتائج المادة بعد التصحيح الآلي","انتهى التحليل");
+  h += simple("analysis",9,"إرسال التحليل للإشراف","إرسال تحليل نتائج المادة للإشراف","أُرسل التحليل للإشراف");
+  h += simple("audit",10,"التدقيق","مراجعة الرصد ومطابقة الأوراق والدرجات","اكتمل التدقيق");
+  h += simple("closed",11,"إغلاق المادة","يعتمده رئيس اللجنة بعد التدقيق","إغلاق المادة");
   $("flow").innerHTML = `<div class="step" style="grid-template-columns:1fr;border-style:dashed"><div><b>${esc(ex.name)}</b> <span class="muted">· الصف ${GRADES[ex.g]} · ${ex.p===1?"الفترة الأولى":"الفترة الثانية"} · ${esc(ex.t.join(" — "))}</span></div></div>` + h;
 }
 
@@ -954,7 +967,7 @@ function doStep(k, el){
   if (k==="sort"){ s.sort = stamp(DAY, clock(), by, { count:I.list.length }); addLog(s.sort, `فرز أسئلة ${ex.name} على ${I.list.length} مظروفًا`, ex.id); }
   else if (k==="dist"){ const sp = I.sups.find(x=>x.name===el.dataset.sup); const st = stamp(DAY, clock(), sp.name, { count:sp.comms.length, by });
     s.dist[sp.name] = st; addLog(st, `استلم ${sp.comms.length} مظاريف ${ex.name} لتوزيعها على اللجان ${sp.comms.map(c=>c.n).join("، ")}`, ex.id); }
-  else { const who = k==="closed" ? CHAIR : (k==="essay"||k==="auto") ? (s.essayStart ? s.essayStart.who : by) : by;
+  else { const who = k==="closed" ? CHAIR : (k==="essay"||k==="auto"||k==="analyzed") ? (s.essayStart ? s.essayStart.who : by) : by;
     s[k] = stamp(DAY, clock(), who, { by }); addLog(s[k], `${stageLabel(k)} — ${ex.name}`, ex.id); }
   save(); renderAll(); toast(`تم: ${k==="dist"?"تسليم المظاريف للمراقب":stageLabel(k)}`);
 }
