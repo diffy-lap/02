@@ -224,6 +224,12 @@ table.track{width:100%;border-collapse:collapse;font-size:.85rem;min-width:1060p
 body.supmode .roles,body.supmode .hero{display:none}
 @media (max-width:560px){ .sigtwo{grid-template-columns:1fr} .rvs{grid-template-columns:1fr} }
 
+.forms{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.fm{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow)}
+.fm b{font-size:.98rem}
+.fm span{font-size:.8rem;color:var(--muted);flex:1}
+.fm .big{min-height:0;padding:8px 14px;font-size:.9rem;margin-top:8px}
+
 /* النافذة */
 dialog{border:0;border-radius:22px;padding:0;width:min(620px,calc(100% - 24px));max-height:calc(100% - 40px);background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(8,14,30,.55)}
@@ -340,6 +346,17 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
           <span><i style="background:var(--c-soft);border:1px solid var(--c)"></i>جارية الآن</span>
           <span><i style="background:var(--bad-soft);border:1px solid var(--bad)"></i>متأخرة</span>
         </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sh"><div><h2>المحاضر والكشوف</h2><p>نفس نماذج الكنترول الورقية، تتعبّأ تلقائيًا من البيانات مع التوقيعات، وتُطبع أو تُحفظ PDF.</p></div></div>
+      <div class="forms">
+        <div class="fm"><b>محضر فتح المظاريف</b><span>صفحة لكل يوم: المواد والمعلم والوقت والتوقيع</span><button class="big ghost" data-form="minutes">طباعة</button></div>
+        <div class="fm"><b>سجل تسليم المادة للتصحيح</b><span>المعلم وتاريخ التسليم والأوراق والغياب والتوقيع</span><button class="big ghost" data-form="delivery">طباعة</button></div>
+        <div class="fm"><b>كشف الغياب اليومي</b><span>صفحة لكل صف: الغائبون في كل مادة</span><button class="big ghost" data-form="absence">طباعة</button></div>
+        <div class="fm"><b>كشف متابعة تصحيح ورصد</b><span>المقالي والآلي والتدقيق والإغلاق لكل مادة</span><button class="big ghost" data-form="follow">طباعة</button></div>
+        <div class="fm"><b>متابعة ملف الإشراف</b><span>إرسال التحليل للإشراف لكل مادة</span><button class="big ghost" data-form="supervision">طباعة</button></div>
       </div>
     </section>
 
@@ -710,22 +727,126 @@ function openExamDetail(id){
     <div class="df"><span class="sp"></span><button class="big ghost" data-close style="min-height:0;padding:9px 18px">إغلاق</button></div>`);
 }
 
-function printMinutes(){
-  const todays = EXAMS.filter(e=>e.day===DAY), d = DAYS[DAY];
-  const rows = todays.map(ex=>{ const s = (S.ex[ex.id]||{}).env;
-    return `<tr><td>${GRADES[ex.g]}</td><td>${esc(ex.name)}</td><td>${esc(s?s.who:ex.t.join(" — "))}</td><td>${s?s.time:""}</td><td>${s&&s.sig?`<img src="${sigSrc(s.sig)}">`:""}</td></tr>`; }).join("");
+/* ============ المحاضر والكشوف المطبوعة (على نمط النماذج الورقية) ============ */
+const TERM = "الفصل الدراسي الأول (الدور الأول) للعام الدراسي ١٤٤٧هـ";
+const exOrder = (a,b)=>a.day-b.day || a.p-b.p || a.g-b.g;
+const dShort = st => st ? `${DAYS[st.day].date} <small>${st.time}</small>` : "";
+function printDoc(title, orient, pages){
   const w = window.open("", "_blank"); if (!w){ toast("اسمح بالنوافذ المنبثقة للطباعة"); return; }
-  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>محضر فتح المظاريف — ${d.name} ${d.date}</title>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-  <style>body{font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;margin:40px;color:#0E1A3A}h1{text-align:center;font-size:20px;margin:0 0 6px}p{text-align:center;margin:0 0 20px}
-  table{width:100%;border-collapse:collapse}th{background:#1F4E5F;color:#fff;padding:8px}td{border:1px solid #9aa;padding:6px 8px;text-align:center}td img{height:48px}
-  .demo{color:#B26A00;text-align:center;font-size:12px;margin-top:24px}</style></head><body>
-  <h1>محضر فتح المظاريف</h1><p>إنه في يوم ${d.name} الموافق ${d.date}هـ فُتحت مظاريف أسئلة المواد التالية:</p>
-  <table><thead><tr><th>الصف</th><th>المادة</th><th>المعلم</th><th>الوقت</th><th>التوقيع</th></tr></thead><tbody>${rows}</tbody></table>
-  <p style="margin-top:14px">لاختبار الفصل الدراسي الأول «الدور الأول» للعام الدراسي ١٤٤٧هـ</p>
-  <div class="demo">نسخة تجريبية — الأسماء والتوقيعات وهمية</div>
-  <script>window.onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`);
+  const land = orient==="landscape";
+  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+  @page{size:A4 ${orient};margin:10mm}
+  *{box-sizing:border-box}
+  body{margin:0;background:#E5E8EF;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;color:#0E1A3A;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bar{position:sticky;top:0;z-index:2;background:#07277A;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;font-size:14px}
+  .bar span{flex:1}
+  .bar button{border:0;border-radius:10px;padding:8px 16px;font:inherit;font-weight:700;background:#fff;color:#07277A;cursor:pointer}
+  .page{background:#fff;width:${land?"277mm":"190mm"};min-height:${land?"190mm":"277mm"};margin:14px auto;padding:8mm 10mm;display:flex;flex-direction:column;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+  .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #8F6BFF;padding-bottom:4px;margin-bottom:6px;font-size:11px;color:#47526E}
+  .hd b{display:block;font-size:14px;color:#0E1A3A}
+  h1{text-align:center;font-size:18px;margin:2px 0}
+  .term{text-align:center;color:#C0263F;font-weight:600;font-size:13px;margin:0 0 6px}
+  .intro{text-align:center;font-size:14px;margin:4px 0 10px}
+  .intro b{color:#C0263F}
+  table{width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:8px}
+  th{background:#1F4E5F;color:#fff;font-weight:600;padding:3px 4px;border:1px solid #1F4E5F;line-height:1.3}
+  td{border:1px solid #9DB4BD;padding:1px 5px;text-align:center;height:21px;vertical-align:middle;line-height:1.3}
+  tr{break-inside:avoid}
+  .foot,.members{break-inside:avoid}
+  tbody tr:nth-child(even) td{background:#E1EEF2}
+  tr.grp th{background:#5B9BD5;border-color:#5B9BD5;font-size:13px}
+  tr.sub th{background:#BDD7EE;color:#0E1A3A;border-color:#9DB4BD}
+  th.ctl{background:#D9D2DC;color:#0E1A3A;border-color:#9DB4BD}
+  td.start{text-align:start}
+  td.ab{color:#C0263F;font-weight:700}
+  td img{height:22px;display:block;margin:auto}
+  td small{color:#5F6A85}
+  .members{margin:6px 0;font-size:13px}
+  .members h3{text-align:center;font-size:14px;margin:4px 0 8px;text-decoration:underline}
+  .members div{display:flex;justify-content:space-around;flex-wrap:wrap;gap:6px 24px}
+  .foot{margin-top:auto;display:flex;justify-content:space-between;padding:14px 30px 0;font-size:13px}
+  .foot div{display:grid;gap:16px;text-align:center;color:#1F3A93}
+  .foot span{color:#0E1A3A;border-top:1px dotted #0E1A3A;padding-top:2px;min-width:180px}
+  .cover{justify-content:center;text-align:center}
+  .cover h1{font-size:34px;margin-bottom:22px}
+  .cover p{font-size:22px;margin:8px 0;font-weight:600}
+  .demo{text-align:center;color:#B26A00;font-size:10px;margin-top:6px}
+  .empty{color:#5F6A85}
+  @media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:0;break-after:page}.foot{margin-top:14px}.cover{min-height:180mm}.page:last-child{break-after:auto}}
+  </style></head><body><div class="bar"><span>${title}</span><button onclick="print()">طباعة / حفظ PDF</button></div>
+  ${pages.join("")}
+  <script>window.onload=()=>setTimeout(()=>print(),600)<\/script></body></html>`);
   w.document.close();
+}
+const pHead = name => `<div class="hd"><div><b>ثانوية الدفي</b>كنترول الاختبارات النهائية</div><div style="text-align:left"><b>${name}</b>${TERM}</div></div>`;
+const pFoot = `<div class="foot"><div>رئيس اللجنة<span>الاسم والتوقيع</span></div><div>مدير المدرسة<span>الاسم والتوقيع</span></div></div><div class="demo">نسخة تجريبية — الأسماء والتوقيعات وهمية</div>`;
+const pCover = (title, sub) => `<section class="page cover">${pHead(title)}<div style="margin:auto 0"><h1>${title}</h1>${sub.map(x=>`<p>${x}</p>`).join("")}</div>${pFoot}</section>`;
+const sigImg = v => v ? `<img src="${sigSrc(v)}" alt="">` : "";
+
+function formMinutes(days){
+  const ds = days.filter(d=>EXAMS.some(e=>e.day===d));
+  const pages = [pCover("محضر فتح المظاريف", ["أسئلة الفصل الدراسي الأول «الدور الأول»", "للعام الدراسي ١٤٤٧هـ"])];
+  ds.forEach(d=>{
+    const rows = EXAMS.filter(e=>e.day===d).sort(exOrder).map(ex=>{ const st = (S.ex[ex.id]||{}).env;
+      return `<tr><td>${GRADES[ex.g]}</td><td>${esc(ex.name)}</td><td>${esc(st?st.who:ex.t.join(" – "))}</td><td>${st?st.time:":"}</td><td>${sigImg(st&&st.sig)}</td></tr>`; }).join("");
+    pages.push(`<section class="page">${pHead("محضر فتح المظاريف")}<h1>محضر فتح المظاريف</h1>
+      <p class="intro">إنه في يوم: <b>${DAYS[d].name}</b> الموافق <b>${DAYS[d].date}هـ</b> فُتحت مظاريف أسئلة المواد التالية:</p>
+      <table><thead><tr><th style="width:12%">الصف</th><th style="width:18%">المادة</th><th>المعلم</th><th style="width:12%">الوقت</th><th style="width:22%">التوقيع</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="intro">لاختبار الفصل الدراسي الأول <b>«الدور الأول»</b> للعام الدراسي ١٤٤٧هـ.</p>
+      <div class="members"><h3>أعضاء لجنة النظام والمراقبة</h3><div>${CONTROL.map(n=>`<span>${esc(n)} — التوقيع: ..................</span>`).join("")}</div></div>
+      ${pFoot}</section>`);
+  });
+  printDoc("محضر فتح المظاريف", "landscape", pages);
+}
+function formDelivery(){
+  const rows = EXAMS.slice().sort(exOrder).map(ex=>{ const st = (S.ex[ex.id]||{}).essayStart;
+    return `<tr><td>${esc(ex.name)}</td><td>${esc(st?st.who:ex.t.join(" – "))}</td><td>${st?dShort(st):"&nbsp;&nbsp;/&nbsp;&nbsp;/١٤٤٧هـ"}</td><td>${st?nf(st.papers):""}</td><td>${st?nf(st.absent):""}</td><td>${sigImg(st&&st.sig)}</td><td>${st&&st.by?esc(st.by):""}</td><td></td></tr>`; }).join("");
+  printDoc("سجل تسليم المادة للتصحيح", "landscape", [
+    pCover("سجل تسليم المادة للتصحيح", [TERM]),
+    `<section class="page">${pHead("سجل تسليم المادة للتصحيح")}
+      <table><thead><tr><th colspan="6">خاص بمعلم المادة</th><th colspan="2" class="ctl">خاص بالكنترول</th></tr>
+      <tr class="sub"><th>المادة</th><th>معلم المادة</th><th>تاريخ التسليم</th><th>الأوراق</th><th>الغياب</th><th style="width:15%">التوقيع</th><th class="ctl">المستلم</th><th class="ctl" style="width:12%">التوقيع</th></tr></thead><tbody>${rows}</tbody></table>
+      ${pFoot}</section>`]);
+}
+function formAbsence(){
+  const pages = GRADES.map((g,gi)=>{
+    const exs = EXAMS.filter(e=>e.g===gi).sort(exOrder), who = {};
+    exs.forEach(ex=>Object.entries((S.ex[ex.id]||{}).abs||{}).forEach(([seat])=>{ (who[seat] = who[seat] || new Set()).add(ex.id); }));
+    const seats = Object.keys(who).map(Number).sort((a,b)=>a-b);
+    const rows = seats.length ? seats.map((seat,i)=>`<tr><td>${i+1}</td><td class="start">${esc(SEAT[seat].name)}</td><td>${seat}</td><td>${SEAT[seat].c}</td>${exs.map(ex=>who[seat].has(ex.id)?`<td class="ab">غ</td>`:"<td></td>").join("")}<td></td></tr>`).join("")
+      : `<tr><td colspan="${exs.length+5}" class="empty">لا يوجد غياب مسجّل</td></tr>`;
+    const tot = `<tr><th colspan="4">عدد الغائبين</th>${exs.map(ex=>`<th>${nf(Object.keys((S.ex[ex.id]||{}).abs||{}).length)}</th>`).join("")}<th></th></tr>`;
+    return `<section class="page">${pHead(`كشف الغياب اليومي (الصف ${g})`)}<h1>كشف الغياب اليومي — الصف ${g}</h1>
+      <table><thead><tr><th style="width:4%">م</th><th>اسم الطالب</th><th style="width:9%">رقم الجلوس</th><th style="width:6%">اللجنة</th>${exs.map(ex=>`<th>${esc(ex.name)}<br><small style="color:#cfe">${DAYS[ex.day].name}</small></th>`).join("")}<th style="width:12%">ملاحظة</th></tr></thead><tbody>${rows}${tot}</tbody></table>
+      ${pFoot}</section>`;
+  });
+  printDoc("كشف الغياب اليومي", "landscape", pages);
+}
+function gradeTables(cols, cell){
+  return GRADES.map((g,gi)=>{
+    const exs = EXAMS.filter(e=>e.g===gi).sort(exOrder);
+    return `<table><thead><tr class="grp"><th colspan="${cols.length+3}">الصف ${g}</th></tr>
+      <tr class="sub"><th style="width:4%">م</th><th style="width:18%">المادة</th><th>المعلم</th>${cols.map(c=>`<th style="width:${Math.floor(50/cols.length)}%">${c[1]}</th>`).join("")}</tr></thead>
+      <tbody>${exs.map((ex,i)=>`<tr><td>${i+1}</td><td>${esc(ex.name)}</td><td>${esc(ex.t.join(" – "))}</td>${cols.map(c=>`<td>${cell(ex,c[0])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  }).join("");
+}
+function formFollow(){
+  const t = gradeTables([["essay","تصحيح المقالي"],["auto","التصحيح الآلي"],["audit","التدقيق"],["closed","إغلاق المادة"]], (ex,k)=>dShort((S.ex[ex.id]||{})[k]));
+  printDoc("كشف متابعة تصحيح ورصد مواد اختبار", "portrait", [`<section class="page">${pHead("كشف متابعة تصحيح ورصد")}<h1>كشف متابعة تصحيح ورصد مواد اختبار</h1><p class="term">${TERM}</p>${t}${pFoot}</section>`]);
+}
+function formSupervision(){
+  const t = gradeTables([["q","إرسال نموذج الأسئلة والإجابة"],["p","طباعة التحليل"],["t","تحليل المعلم"],["a","اعتماد التحليل"],["analysis","إرسال التحليل"]], (ex,k)=>k==="analysis"?dShort((S.ex[ex.id]||{}).analysis):"");
+  printDoc("متابعة ملف الإشراف", "portrait", [`<section class="page">${pHead("متابعة ملف الإشراف")}<h1>متابعة ملف الإشراف</h1><p class="term">${TERM}</p>${t}${pFoot}</section>`]);
+}
+function printForm(k){
+  if (k==="minutes") formMinutes([0,1,2,3,4]);
+  else if (k==="minutesToday") formMinutes([DAY]);
+  else if (k==="delivery") formDelivery();
+  else if (k==="absence") formAbsence();
+  else if (k==="follow") formFollow();
+  else if (k==="supervision") formSupervision();
 }
 
 /* ============ آيباد الكنترول ============ */
@@ -914,7 +1035,8 @@ document.addEventListener("click", e=>{
   else if (t.dataset.scomm) openSupReport(+t.dataset.scomm);
   else if (t.dataset.per){ SUP_P = +t.dataset.per; renderSup(); }
   else if (t.dataset.do) doStep(t.dataset.do, t);
-  else if (t.id==="printMin") printMinutes();
+  else if (t.id==="printMin") printForm("minutesToday");
+  else if (t.dataset.form) printForm(t.dataset.form);
 });
 
 $("dayPick").innerHTML = DAYS.map((d,i)=>`<option value="${i}">${d.name} ${d.date}</option>`).join("");
