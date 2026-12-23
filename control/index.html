@@ -919,6 +919,7 @@ function renderProcs(){
     <div class="ptools">
       <div><h2 style="margin:0;font-size:1.3rem">توزيع الملاحظين</h2><span class="muted" style="font-size:.88rem">${DAYS[DAY].name} ${DAYS[DAY].date} · وُزّع <b class="num">${nf(done)}</b> من <b class="num">${nf(COMMS.length)}</b> لجنة</span></div>
       <span class="sp"></span>
+      ${PROC_P===2?`<button class="big" data-pcopyp="1">نسخ توزيع الفترة الأولى</button>`:""}
       ${prev?`<button class="big ghost" data-pcopy="1">نسخ توزيع ${DAYS[DAY-1].name}</button>`:""}
       ${done?`<button class="big ghost" data-pclear="1">مسح التوزيع</button>`:""}
     </div>
@@ -1121,6 +1122,13 @@ document.addEventListener("click", e=>{
     const m = procMap(DAY, PROC_P); Object.keys(m).forEach(k=>delete m[k]); Object.assign(m, src);
     addLog({ day:DAY, time:clock(), who:$("ctrlWho").value }, `نسخ توزيع الملاحظين من يوم ${DAYS[DAY-1].name} — ${perName(PROC_P)}`);
     save(); renderProcs(); toast("تم نسخ التوزيع — عدّل ما تغيّر");
+  }
+  else if (t.dataset.pcopyp){
+    const src = (S.ex._proc||{})[PK(DAY, 1)];
+    if (!src || !Object.keys(src).length){ toast("لا يوجد توزيع للفترة الأولى بعد"); return; }
+    const m = procMap(DAY, 2); Object.keys(m).forEach(k=>delete m[k]); Object.assign(m, src);
+    addLog({ day:DAY, time:clock(), who:$("ctrlWho").value }, `نسخ توزيع ملاحظي الفترة الأولى إلى الفترة الثانية — ${DAYS[DAY].name}`);
+    save(); renderProcs(); toast("تم النسخ — عدّل ما تغيّر في الفترة الثانية");
   }
   else if (t.dataset.pclear){ if (!confirm("مسح توزيع الملاحظين لهذه الفترة؟")) return; const m = procMap(DAY, PROC_P); Object.keys(m).forEach(k=>delete m[k]); save(); renderProcs(); }
   else if (t.dataset.do) doStep(t.dataset.do, t);
