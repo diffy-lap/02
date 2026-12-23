@@ -786,7 +786,7 @@ function printDoc(title, orient, pages){
 // الشعار والخط السفلي من النماذج الورقية، يظهران في المطبوعات فقط
 const ASSET = new URL("print/", location.href).href;
 // أسماء الاعتماد كما في النماذج الورقية
-const SIGN_CHAIR = "عبدالله بن عادل الحمد", SIGN_PRINCIPAL = "ماجد بن عبدالرحمن الشمري";
+const SIGN_CHAIR = "عبدالإله بن مشبب القحطاني", SIGN_PRINCIPAL = "ماجد بن عبدالرحمن الشمري";
 const pHead = name => `<div class="hd"><img class="logo" src="${ASSET}logo.png" alt="الهيئة الملكية للجبيل وينبع"></div>`;
 const pFoot = `<div class="foot"><div><em>رئيس اللجنة</em><span>${SIGN_CHAIR}</span></div><div><em>مدير مدرسة الدفي الثانوية</em><span>${SIGN_PRINCIPAL}</span></div></div><img class="curve" src="${ASSET}curve.png" alt=""><div class="demo">نسخة تجريبية — أسماء الطلاب والتوقيعات وهمية</div>`;
 const pCover = (title, sub) => `<section class="page cover">${pHead(title)}<div style="margin:auto 0"><h1>${title}</h1>${sub.map(x=>`<p>${x}</p>`).join("")}</div>${pFoot}</section>`;
