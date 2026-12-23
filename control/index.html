@@ -312,7 +312,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
   <div class="hero">
     <div>
       <h1>اختبارات الفصل الدراسي الأول — الدور الأول</h1>
-      <p>العام الدراسي ١٤٤٧هـ · <span class="num">26</span> لجنة · <span class="num" id="nStudents"></span> طالبًا · <span class="num" id="nExams"></span> مادة · <span class="num">3</span> مراقبين</p>
+      <p>العام الدراسي ١٤٤٨هـ · <span class="num">26</span> لجنة · <span class="num" id="nStudents"></span> طالبًا · <span class="num" id="nExams"></span> مادة · <span class="num">3</span> مراقبين</p>
     </div>
     <div class="days" id="days"></div>
   </div>
@@ -395,33 +395,33 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
 <dialog id="dlg"><div id="dlgBody"></div></dialog>
 
 <script>
-/* ============ البيانات الثابتة (كلها وهمية) ============ */
+/* ============ البيانات الثابتة ============ */
 const DAYS = [
-  { name:"الأحد",    date:"١٥/٧/١٤٤٧" },
-  { name:"الاثنين",  date:"١٦/٧/١٤٤٧" },
-  { name:"الثلاثاء", date:"١٧/٧/١٤٤٧" },
-  { name:"الأربعاء", date:"١٨/٧/١٤٤٧" },
-  { name:"الخميس",   date:"١٩/٧/١٤٤٧" }
+  { name:"الأربعاء", date:"٢١/٧/١٤٤٨" },
+  { name:"الخميس",   date:"٢٢/٧/١٤٤٨" },
+  { name:"الأحد",    date:"٢٥/٧/١٤٤٨" },
+  { name:"الاثنين",  date:"٢٦/٧/١٤٤٨" },
+  { name:"الثلاثاء", date:"٢٧/٧/١٤٤٨" }
 ];
 const GRADES = ["الأول","الثاني","الثالث"];
-// المواد وأيامها من محاضر فتح المظاريف، ومعلمو كل مادة من كشف تسليم أسئلة الاختبارات (أي منهم يفتح المظروف ويوقّع)
+// المواد وأيامها وفتراتها من جدول الاختبارات النهائية للفصل الدراسي الأول ١٤٤٨هـ، ومعلمو كل مادة من كشف تسليم أسئلة الاختبارات (أي منهم يفتح المظروف ويوقّع)
 const EXAMS = [
-  { id:"m1", name:"رياضيات ١",         g:0, day:0, p:1, t:["عمر بن محمد الغامدي","أحمد بن علي الزهراني","عبدالكريم بن لافي الرشيدي"] },
-  { id:"m2", name:"رياضيات ٢",         g:1, day:0, p:1, t:["عادل بن رزيق الصبحي","علي بن حاظر الزهراني"] },
-  { id:"m3", name:"رياضيات ٣",         g:2, day:0, p:1, t:["سعد بن عيد الأحمري","صالح بن عايض الحربي"] },
-  { id:"k1", name:"كفايات لغوية ١",     g:0, day:0, p:2, t:["خالد بن حسن دوشي","شامان بن هليل العنزي","عبدالله بن أسعد الفيفي"] },
+  { id:"n1", name:"اللغة الإنجليزية ١", g:0, day:0, p:1, t:["عبدالله بن حمود المسعود","خالد بن محمد الأسمري"] },
+  { id:"n2", name:"اللغة الإنجليزية ٢", g:1, day:0, p:1, t:["فيصل بن محمد الشهراني","صالح بن عبدالله الشهري"] },
+  { id:"n3", name:"اللغة الإنجليزية ٣", g:2, day:0, p:1, t:["فيصل بن فهد الملحم","عبدالعزيز بن حمد العيسى"] },
   { id:"k2", name:"كفايات لغوية ٢",     g:1, day:0, p:2, t:["علي بن سفر الشهراني","سلطان بن سليمان العتيبي"] },
-  { id:"e3", name:"علوم الأرض والفضاء", g:2, day:0, p:2, t:["مازن بن أحمد سليماني","أحمد بن علي المطاوعة"] },
-  { id:"c1", name:"كيمياء ١",          g:0, day:1, p:1, t:["حسين بن صالح اليامي","معيض بن جبران القحطاني"] },
-  { id:"f2", name:"فيزياء ٢",          g:1, day:1, p:1, t:["محمد بن سليمان العميم","الوليد بن مطلق البقمي"] },
-  { id:"n3", name:"اللغة الإنجليزية ٣", g:2, day:1, p:1, t:["فيصل بن فهد الملحم","عبدالعزيز بن حمد العيسى"] },
-  { id:"n1", name:"اللغة الإنجليزية ١", g:0, day:2, p:1, t:["عبدالله بن حمود المسعود","خالد بن محمد الأسمري"] },
-  { id:"c2", name:"كيمياء ٢",          g:1, day:2, p:1, t:["ملحم بن عبدالله الملحم","نضال بن أحمد السبيت"] },
-  { id:"f3", name:"فيزياء ٣",          g:2, day:2, p:1, t:["عبدالله عبدالهادي القحطاني","هشام بن سعيد القحطاني"] },
-  { id:"b1", name:"أحياء ١",           g:0, day:3, p:1, t:["سعد بن عبدالرحمن الغامدي","مازن بن أحمد سليماني"] },
-  { id:"n2", name:"اللغة الإنجليزية ٢", g:1, day:3, p:1, t:["فيصل بن محمد الشهراني","صالح بن عبدالله الشهري"] },
+  { id:"b1", name:"أحياء ١",           g:0, day:1, p:1, t:["سعد بن عبدالرحمن الغامدي","مازن بن أحمد سليماني"] },
+  { id:"b2", name:"أحياء ٢",           g:1, day:1, p:1, t:["سالم بن علي آل عمر","سعد بن عبدالرحمن الغامدي"] },
+  { id:"e3", name:"علوم الأرض والفضاء", g:2, day:1, p:1, t:["مازن بن أحمد سليماني","أحمد بن علي المطاوعة"] },
+  { id:"m1", name:"رياضيات ١",         g:0, day:2, p:1, t:["عمر بن محمد الغامدي","أحمد بن علي الزهراني","عبدالكريم بن لافي الرشيدي"] },
+  { id:"m2", name:"رياضيات ٢",         g:1, day:2, p:1, t:["عادل بن رزيق الصبحي","علي بن حاظر الزهراني"] },
+  { id:"m3", name:"رياضيات ٣",         g:2, day:2, p:1, t:["سعد بن عيد الأحمري","صالح بن عايض الحربي"] },
+  { id:"c1", name:"كيمياء ١",          g:0, day:3, p:1, t:["حسين بن صالح اليامي","معيض بن جبران القحطاني"] },
+  { id:"c2", name:"كيمياء ٢",          g:1, day:3, p:1, t:["ملحم بن عبدالله الملحم","نضال بن أحمد السبيت"] },
   { id:"c3", name:"كيمياء ٣",          g:2, day:3, p:1, t:["سالم بن فهد المالكي","أحمد بن علي المطاوعة"] },
-  { id:"b2", name:"أحياء ٢",           g:1, day:4, p:1, t:["سالم بن علي آل عمر","سعد بن عبدالرحمن الغامدي"] }
+  { id:"k1", name:"كفايات لغوية ١",     g:0, day:4, p:1, t:["خالد بن حسن دوشي","شامان بن هليل العنزي","عبدالله بن أسعد الفيفي"] },
+  { id:"f2", name:"فيزياء ٢",          g:1, day:4, p:1, t:["محمد بن سليمان العميم","الوليد بن مطلق البقمي"] },
+  { id:"f3", name:"فيزياء ٣",          g:2, day:4, p:1, t:["عبدالله عبدالهادي القحطاني","هشام بن سعيد القحطاني"] }
 ];
 const CONTROL = ["عبدالرحمن الثبيتي","سعود الحربي"];          // أعضاء الكنترول على الآيباد (وهمي)
 const CHAIR = "رئيس اللجنة";
@@ -562,7 +562,7 @@ function seed(){
     const papers = Object.values(s.recv).reduce((a,x)=>a+x.papers,0), absent = Object.values(s.recv).reduce((a,x)=>a+x.absent,0);
     s.essayStart = stamp(ex.day, fromMin(m), ex.t[0], { sig:`fake:${sigN++}`, papers, absent, by:ctl() });
     addLog(s.essayStart, `استُدعي لتصحيح المقالي واستلم ${papers} ورقة — ${ex.name}`, ex.id);
-    const steps = ex.day===0 ? ["essay","auto","analyzed","analysis","audit","closed"] : ex.id==="c1" ? ["essay","auto","analyzed","analysis"] : ex.id==="n3" ? ["essay","auto"] : ex.id==="f2" ? ["essay"] : [];
+    const steps = ex.day===0 ? ["essay","auto","analyzed","analysis","audit","closed"] : ex.id==="b1" ? ["essay","auto","analyzed","analysis"] : ex.id==="e3" ? ["essay","auto"] : ex.id==="b2" ? ["essay"] : [];
     let d = ex.day;
     steps.forEach((k,i)=>{
       m += 50 + Math.floor(r()*70);
@@ -572,8 +572,8 @@ function seed(){
     });
   });
   // مادة من اليوم الأول بقيت عند التدقيق ليظهر تنبيه تأخير
-  ["audit","closed"].forEach(k=>delete S.ex.e3[k]);
-  S.log = S.log.filter(l=>!(l.ex==="e3" && /التدقيق|إغلاق/.test(l.what)));
+  ["audit","closed"].forEach(k=>delete S.ex.k2[k]);
+  S.log = S.log.filter(l=>!(l.ex==="k2" && /التدقيق|إغلاق/.test(l.what)));
   // سجل البلاغات: سطر واحد لكل لجنة في كل فترة
   const seen = {};
   EXAMS.forEach(ex=>{ const s = S.ex[ex.id]; if (!s) return; Object.entries(s.reps).forEach(([n,rp])=>{
@@ -612,7 +612,7 @@ function info(ex){
 function lateness(ex, I){
   if (I.done.closed) return null;
   if (ex.day < DAY && !I.s.essayStart) return "انتهى يوم الاختبار ولم يُستدعَ المعلم للتصحيح";
-  if (I.s.essayStart && DAY - I.s.essayStart.day >= 2) return `في التصحيح منذ ${DAY - I.s.essayStart.day} أيام ولم تُغلق`;
+  if (I.s.essayStart && DAY - I.s.essayStart.day >= 2) { const n = DAY - I.s.essayStart.day; return `في التصحيح منذ ${n===2?"يومين":n+" أيام"} ولم تُغلق`; }
   return null;
 }
 
@@ -729,7 +729,7 @@ function openExamDetail(id){
 }
 
 /* ============ المحاضر والكشوف المطبوعة (على نمط النماذج الورقية) ============ */
-const TERM = "الفصل الدراسي الأول (الدور الأول) للعام الدراسي ١٤٤٧هـ";
+const TERM = "الفصل الدراسي الأول (الدور الأول) للعام الدراسي ١٤٤٨هـ";
 const exOrder = (a,b)=>a.day-b.day || a.p-b.p || a.g-b.g;
 const dShort = st => st ? `${DAYS[st.day].date} <small>${st.time}</small>` : "";
 function printDoc(title, orient, pages){
@@ -794,14 +794,14 @@ const sigImg = v => v ? `<img src="${sigSrc(v)}" alt="">` : "";
 
 function formMinutes(days){
   const ds = days.filter(d=>EXAMS.some(e=>e.day===d));
-  const pages = [pCover("محضر فتح المظاريف", ["أسئلة الفصل الدراسي الأول «الدور الأول»", "للعام الدراسي ١٤٤٧هـ"])];
+  const pages = [pCover("محضر فتح المظاريف", ["أسئلة الفصل الدراسي الأول «الدور الأول»", "للعام الدراسي ١٤٤٨هـ"])];
   ds.forEach(d=>{
     const rows = EXAMS.filter(e=>e.day===d).sort(exOrder).map(ex=>{ const st = (S.ex[ex.id]||{}).env;
       return `<tr><td>${GRADES[ex.g]}</td><td>${esc(ex.name)}</td><td>${esc(st?st.who:ex.t.join(" – "))}</td><td>${st?st.time:":"}</td><td>${sigImg(st&&st.sig)}</td></tr>`; }).join("");
     pages.push(`<section class="page">${pHead("محضر فتح المظاريف")}<h1>محضر فتح المظاريف</h1>
       <p class="intro">إنه في يوم: <b>${DAYS[d].name}</b> الموافق <b>${DAYS[d].date}هـ</b> فُتحت مظاريف أسئلة المواد التالية:</p>
       <table><thead><tr><th style="width:12%">الصف</th><th style="width:18%">المادة</th><th>المعلم</th><th style="width:12%">الوقت</th><th style="width:22%">التوقيع</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="intro">لاختبار الفصل الدراسي الأول <b>«الدور الأول»</b> للعام الدراسي ١٤٤٧هـ.</p>
+      <p class="intro">لاختبار الفصل الدراسي الأول <b>«الدور الأول»</b> للعام الدراسي ١٤٤٨هـ.</p>
       <div class="members"><h3>أعضاء لجنة النظام والمراقبة</h3><div>${CONTROL.map(n=>`<span>${esc(n)} — التوقيع: ..................</span>`).join("")}</div></div>
       ${pFoot}</section>`);
   });
@@ -809,7 +809,7 @@ function formMinutes(days){
 }
 function formDelivery(){
   const rows = EXAMS.slice().sort(exOrder).map(ex=>{ const st = (S.ex[ex.id]||{}).essayStart;
-    return `<tr><td>${esc(ex.name)}</td><td>${esc(st?st.who:ex.t.join(" – "))}</td><td>${st?dShort(st):"&nbsp;&nbsp;/&nbsp;&nbsp;/١٤٤٧هـ"}</td><td>${st?nf(st.papers):""}</td><td>${st?nf(st.absent):""}</td><td>${sigImg(st&&st.sig)}</td><td>${st&&st.by?esc(st.by):""}</td><td></td></tr>`; }).join("");
+    return `<tr><td>${esc(ex.name)}</td><td>${esc(st?st.who:ex.t.join(" – "))}</td><td>${st?dShort(st):"&nbsp;&nbsp;/&nbsp;&nbsp;/١٤٤٨هـ"}</td><td>${st?nf(st.papers):""}</td><td>${st?nf(st.absent):""}</td><td>${sigImg(st&&st.sig)}</td><td>${st&&st.by?esc(st.by):""}</td><td></td></tr>`; }).join("");
   printDoc("سجل تسليم المادة للتصحيح", "landscape", [
     pCover("سجل تسليم المادة للتصحيح", [TERM]),
     `<section class="page">${pHead("سجل تسليم المادة للتصحيح")}
