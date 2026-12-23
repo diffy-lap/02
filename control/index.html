@@ -230,6 +230,19 @@ body.supmode .roles,body.supmode .hero{display:none}
 .fm span{font-size:.8rem;color:var(--muted);flex:1}
 .fm .big{min-height:0;padding:8px 14px;font-size:.9rem;margin-top:8px}
 
+.ktabs{display:flex;gap:6px;margin-top:20px;border-bottom:1px solid var(--line)}
+.ktabs button{border:0;background:none;padding:10px 16px;font-weight:700;font-size:1rem;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px}
+.ktabs button[aria-pressed="true"]{color:var(--c);border-bottom-color:var(--c)}
+.ptools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:14px 0 6px}
+.ptools .sp{flex:1}
+.ptools .big{min-height:0;padding:8px 14px;font-size:.9rem}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.pc{display:grid;gap:4px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.pc.set{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.pc .n{font-weight:700}
+.pc select{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.95rem;width:100%}
+.pc.set select{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+
 /* النافذة */
 dialog{border:0;border-radius:22px;padding:0;width:min(620px,calc(100% - 24px));max-height:calc(100% - 40px);background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(8,14,30,.55)}
@@ -374,7 +387,9 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
 
   <!-- ===== آيباد الكنترول ===== -->
   <div id="v-kiosk" class="hidden">
-    <div class="kiosk-top">
+    <div class="ktabs" role="tablist"><button data-ktab="exams" aria-pressed="true">مواد اليوم</button><button data-ktab="procs" aria-pressed="false">توزيع الملاحظين</button></div>
+    <div id="procView" class="hidden"></div>
+    <div class="kiosk-top" id="kTop">
       <h2>مواد اليوم</h2><span class="sp"></span>
       <label>عضو الكنترول على الجهاز <select id="ctrlWho"></select></label>
     </div>
@@ -423,6 +438,21 @@ const EXAMS = [
   { id:"f2", name:"فيزياء ٢",          g:1, day:4, p:1, t:["محمد بن سليمان العميم","الوليد بن مطلق البقمي"] },
   { id:"f3", name:"فيزياء ٣",          g:2, day:4, p:1, t:["عبدالله عبدالهادي القحطاني","هشام بن سعيد القحطاني"] }
 ];
+// قائمة المعلمين حسب المادة (منسوخة من selfeval) — منها يُختار ملاحظو اللجان
+const SPECS = [
+  { name:"كيمياء", teachers:["أحمد بن علي المطاوعة","نضال بن أحمد السبيت","معيض بن جبران القحطاني","سالم بن فهد المالكي","حسين بن صالح اليامي","ملحم بن عبدالله الملحم"] },
+  { name:"أحياء", teachers:["نايف بن حبيب بوخمسين","سالم بن علي آل عمر","مازن بن أحمد سليماني","سعد بن عبدالرحمن الغامدي"] },
+  { name:"رياضيات", teachers:["عبدالكريم بن لافي الرشيدي","أحمد بن علي الزهراني","صالح بن عايض الحربي","سعد بن عيد الأحمري","عمر بن محمد الغامدي","علي بن حاظر الزهراني","عادل بن رزيق الصبحي"] },
+  { name:"حاسب آلي", teachers:["خالد بن عبدالله الشمراني","فيصل بن عبدالله الكلثم","علي بن بداح الدوسري"] },
+  { name:"اجتماعيات", teachers:["سعود بن خالد النفيعي","سلمان بن عايض العتيبي","عبدالله بن صالح الجديع"] },
+  { name:"تربية فنية", teachers:["أنور بن محمد آل حميد"] },
+  { name:"فيزياء", teachers:["هشام بن سعيد القحطاني","عبدالله عبدالهادي القحطاني","محمد بن سليمان العميم","الوليد بن مطلق البقمي"] },
+  { name:"لغة عربية", teachers:["عبدالله بن أسعد الفيفي","علي بن سفر الشهراني","خالد بن حسن دوشي","زهير بن إبراهيم الغامدي","عبدالرحمن بن حسن القراش","سلطان بن سليمان العتيبي","شامان بن هليل العنزي"] },
+  { name:"تربية إسلامية", teachers:["عبدالله بن حسين القحطاني","محسن بن سلطان القحطاني","محمد أبوطالب حمدي","علي بن أحمد جراح","ثامر بن نومان حصوي"] },
+  { name:"English", teachers:["عبدالله بن حمود المسعود","فيصل بن محمد الشهراني","صالح بن عبدالله الشهري","وليد بن خالد السرحان","خالد بن محمد الأسمري","فيصل بن فهد الملحم","عبدالعزيز بن حمد العيسى"] },
+  { name:"تربية بدنية", teachers:["أحمد بن خالد العرفة","صالح بن محمد اليوسف","عبدالله بن فهد الدخيل"] }
+];
+const ALL_T = SPECS.flatMap(x=>x.teachers);
 const CONTROL = ["عبدالرحمن الثبيتي","سعود الحربي"];          // أعضاء الكنترول على الآيباد (وهمي)
 const CHAIR = "رئيس اللجنة";
 // المراقبون الثلاثة: كل مراقب مسؤول عن مجموعة لجان (دور)
@@ -460,7 +490,7 @@ for (let i=1;i<=26;i++){
     const n = 5 + Math.floor(R()*2);
     for (let j=0;j<n;j++){ const o = { seat:seatN[g]++, name:`${pick(FIRST)} ${pick(FIRST)} ${pick(FAM)}` }; st[g].push(o); SEAT[o.seat] = { ...o, c:i, g }; }
   }
-  COMMS.push({ n:i, st, proc:`${pick(FIRST)} ${pick(FAM)}`, sup:SUPS.find(s=>i>=s.from&&i<=s.to).name });
+  COMMS.push({ n:i, st, sup:SUPS.find(s=>i>=s.from&&i<=s.to).name });
 }
 const TOTAL_STUDENTS = Object.keys(SEAT).length;
 SUPS.forEach(sp=>sp.comms = COMMS.filter(c=>c.sup===sp.name));
@@ -472,6 +502,11 @@ function bundle(sp, g){ const list = sp.comms.flatMap(c=>c.st[g]); return { from
 const absOf = (s, sp) => Object.entries(s.abs||{}).filter(([,a])=>a.c>=sp.from && a.c<=sp.to).map(([seat,a])=>({ seat:+seat, ...a })).sort((a,b)=>a.seat-b.seat);
 // التوقيعات الوهمية تُحفظ مرجعًا وتُرسم عند العرض
 const FS = {};
+// توزيع الملاحظين: لكل يوم وفترة، ملاحظ لكل لجنة (يُحفظ مع بيانات المواد ليُزامَن بين الأجهزة)
+const PK = (d,p) => `${d}-${p}`;
+function procMap(d,p){ const all = S.ex._proc || (S.ex._proc = {}); return all[PK(d,p)] || (all[PK(d,p)] = {}); }
+const procOf = (c,d,p) => (((S.ex._proc||{})[PK(d,p)])||{})[c.n] || "";
+const procTxt = (c,d,p) => procOf(c,d,p) || "لم يُحدَّد";
 const sigSrc = v => !v ? "" : v.startsWith("fake:") ? (FS[v] || (FS[v] = fakeSig(+v.slice(5)))) : v.startsWith("sig:") ? ((S.sigs||{})[v.slice(4)] || "") : v;
 // التوقيع يُحفظ مرة واحدة ويُشار إليه بمفتاح
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
@@ -533,6 +568,11 @@ function fakeSig(seed){
 /* ============ بيانات تجريبية: الأيام السابقة منتهية، واليوم جارٍ ============ */
 function seed(){
   S = blank(); const r = rng(7);
+  // توزيع تجريبي للملاحظين على الأيام المنتهية واليوم الجاري
+  for (let d=0; d<=2; d++) [...new Set(EXAMS.filter(e=>e.day===d).map(e=>e.p))].forEach(p=>{
+    const pool = ALL_T.map(t=>[r(),t]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]), m = procMap(d,p);
+    COMMS.forEach((c,i)=>{ m[c.n] = pool[i]; });
+  });
   const ctl = ()=>CONTROL[Math.floor(r()*CONTROL.length)];
   let sigN = 1;
   EXAMS.forEach(ex=>{
@@ -552,7 +592,7 @@ function seed(){
       sp.comms.forEach((c,ci)=>{
         if (today && si===2 && ci >= 5) return;
         const seats = c.st[ex.g].filter(()=>r() < 0.04).map(o=>o.seat), t = fromMin(m + Math.floor(ci/2) + si);
-        applyReport(s, c, seats, stamp(ex.day, t, sp.name, { proc:c.proc, supSig:`fake:${9000+ex.day*100+c.n}`, procSig:`fake:${7000+ex.day*100+c.n}` }));
+        applyReport(s, c, seats, stamp(ex.day, t, sp.name, { proc:procOf(c, ex.day, ex.p), supSig:`fake:${9000+ex.day*100+c.n}`, procSig:`fake:${7000+ex.day*100+c.n}` }));
       });
       if (today && si===2) return;
       receive(ex, sp, stamp(ex.day, fromMin(start + 135 + si*7), sp.name, { by:ctl() }));
@@ -691,6 +731,8 @@ function renderAdmin(){
 
   const al = [];
   all.forEach(({ex,I})=>{ const l = lateness(ex,I); if (l) al.push({t:"bad", h:ex.name, m:l}); });
+  [...new Set(todays.map(e=>e.p))].forEach(p=>{ const n = COMMS.filter(c=>procOf(c, DAY, p)).length;
+    if (n < COMMS.length) al.push({t:"warn", h:`توزيع الملاحظين — ${perName(p)}`, m:`وُزّع ${nf(n)} من ${nf(COMMS.length)} لجنة. يُكمَل من آيباد الكنترول ← توزيع الملاحظين.`}); });
   todays.forEach(ex=>{ const I=info(ex);
     if (!I.done.env) al.push({t:"warn", h:ex.name, m:"المظروف لم يُفتح بعد"});
     else if (!I.done.dist) al.push({t:"warn", h:ex.name, m:"لم تُسلَّم المظاريف لكل المراقبين"});
@@ -862,7 +904,31 @@ function printForm(k){
 }
 
 /* ============ آيباد الكنترول ============ */
+let KTAB = "exams", PROC_P = null;
+function renderProcs(){
+  const todays = EXAMS.filter(e=>e.day===DAY), ps = [...new Set(todays.map(e=>e.p))].sort();
+  if (!ps.length){ $("procView").innerHTML = `<div class="empty" style="margin-top:14px">لا توجد اختبارات في هذا اليوم.</div>`; return; }
+  if (!ps.includes(PROC_P)) PROC_P = ps[0];
+  const m = ((S.ex._proc||{})[PK(DAY,PROC_P)]) || {}, used = {};
+  Object.entries(m).forEach(([n,t])=>{ if (t) used[t] = n; });
+  const done = COMMS.filter(c=>m[c.n]).length;
+  const opts = cur => `<option value="">— اختر الملاحظ —</option>` + SPECS.map(sp=>`<optgroup label="${esc(sp.name)}">${sp.teachers.map(t=>{ const busy = used[t] && t!==cur;
+    return `<option value="${esc(t)}" ${t===cur?"selected":""} ${busy?"disabled":""}>${esc(t)}${busy?` — اللجنة ${used[t]}`:""}</option>`; }).join("")}</optgroup>`).join("");
+  const prev = DAY > 0;
+  $("procView").innerHTML = `
+    <div class="ptools">
+      <div><h2 style="margin:0;font-size:1.3rem">توزيع الملاحظين</h2><span class="muted" style="font-size:.88rem">${DAYS[DAY].name} ${DAYS[DAY].date} · وُزّع <b class="num">${nf(done)}</b> من <b class="num">${nf(COMMS.length)}</b> لجنة</span></div>
+      <span class="sp"></span>
+      ${prev?`<button class="big ghost" data-pcopy="1">نسخ توزيع ${DAYS[DAY-1].name}</button>`:""}
+      ${done?`<button class="big ghost" data-pclear="1">مسح التوزيع</button>`:""}
+    </div>
+    ${ps.length>1?`<div class="pills">${ps.map(p=>`<button data-pp="${p}" aria-pressed="${p===PROC_P}">${perName(p)}<small>${todays.filter(e=>e.p===p).map(e=>esc(e.name)).join("، ")}</small></button>`).join("")}</div>`:""}
+    ${SUPS.map(sp=>`<div class="supgrp"><h4>المراقب ${esc(sp.name)} · ${sp.floor} · اللجان ${sp.from}–${sp.to}</h4><div class="pgrid">${sp.comms.map(c=>`<label class="pc ${m[c.n]?"set":""}"><span class="n">اللجنة ${c.n}</span><select data-pc="${c.n}" aria-label="ملاحظ اللجنة ${c.n}">${opts(m[c.n]||"")}</select></label>`).join("")}</div></div>`).join("")}`;
+}
 function renderKiosk(){
+  document.querySelectorAll("[data-ktab]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ktab===KTAB));
+  ["kTop","exPills","flow"].forEach(id=>$(id).classList.toggle("hidden", KTAB!=="exams")); $("procView").classList.toggle("hidden", KTAB!=="procs");
+  if (KTAB==="procs") return renderProcs();
   const todays = EXAMS.filter(e=>e.day===DAY);
   if (!todays.find(e=>e.id===CUR_EX)) CUR_EX = todays[0] ? todays[0].id : null;
   $("exPills").innerHTML = todays.map(e=>{ const I = info(e); return `<button aria-pressed="${e.id===CUR_EX}" data-pick="${e.id}">${esc(e.name)}<small>${I.done.closed?"أُغلقت":I.cur?stageLabel(I.cur):""}</small></button>`; }).join("");
@@ -944,7 +1010,7 @@ function openAddAbs(spId){
     const c = COMMS.find(x=>x.n===cn);
     showDlg(`<div class="dh"><h3>إضافة غائب — ${esc(ex.name)}</h3><p>المراقب ${esc(sp.name)} · اختر اللجنة ثم الطالب (الصف ${GRADES[ex.g]})</p></div>
       <div class="db"><div class="cpick">${sp.comms.map(x=>`<button type="button" data-cn="${x.n}" aria-pressed="${x.n===cn}">${x.n}</button>`).join("")}</div>
-      <p class="muted" style="margin:10px 0 2px;font-size:.85rem">اللجنة ${cn} · الملاحظ: ${esc(c.proc)}</p>
+      <p class="muted" style="margin:10px 0 2px;font-size:.85rem">اللجنة ${cn} · الملاحظ: ${esc(procTxt(c, ex.day, ex.p))}</p>
       ${c.st[ex.g].map(o=>{ const a = s.abs[o.seat], on = !!a || add.has(o.seat);
         return `<label class="stu ${on?"abs":""}"><input type="checkbox" data-seat="${o.seat}" ${on?"checked":""} ${a?"disabled":""}><span class="i num" style="width:44px">${o.seat}</span><span class="nm">${esc(o.name)}</span>${a?`<small class="muted">${a.src==="sup"?"بلاغ المراقب":"مسجّل"}</small>`:""}</label>`; }).join("")}</div>
       <div class="df"><span class="sp"></span><button class="big ghost" data-close style="min-height:0;padding:9px 16px">إلغاء</button><button class="big" id="okAdd" style="min-height:0;padding:9px 18px" ${add.size?"":"disabled"}>إضافة ${nf(add.size)} غائب</button></div>`);
@@ -987,7 +1053,7 @@ function renderSup(){
   $("supGrid").innerHTML = sp.comms.map(c=>{
     const sent = exs.every(e=>sx(e).reps[c.n]), locked = exs.every(e=>sx(e).recv[sp.name]);
     const n = exs.reduce((a,e)=>a+((sx(e).reps[c.n]||{}).n||0),0), t = sent ? sx(exs[0]).reps[c.n].time : "";
-    return `<button class="cm ${sent?"done":""}" data-scomm="${c.n}" ${locked?"disabled":""}><span class="n">اللجنة ${c.n}</span><span class="o">الملاحظ: ${esc(c.proc)}</span><span class="o num">${locked?"استلم الكنترول الأوراق":sent?`✓ أُرسل ${t} · ${n} غياب`:"لم يُرسل بعد"}</span></button>`;
+    return `<button class="cm ${sent?"done":""}" data-scomm="${c.n}" ${locked?"disabled":""}><span class="n">اللجنة ${c.n}</span><span class="o">الملاحظ: ${esc(procTxt(c, DAY, SUP_P))}</span><span class="o num">${locked?"استلم الكنترول الأوراق":sent?`✓ أُرسل ${t} · ${n} غياب`:"لم يُرسل بعد"}</span></button>`;
   }).join("");
 }
 function openSupReport(n){
@@ -998,7 +1064,7 @@ function openSupReport(n){
   let gi = 0;
   const step1 = ()=>{
     const ex = exs[gi];
-    showDlg(`<div class="dh"><h3>اللجنة ${n} — بلاغ الغياب</h3><p>الملاحظ: ${esc(c.proc)} · اختر المرحلة ثم علّم على الغائبين</p></div>
+    showDlg(`<div class="dh"><h3>اللجنة ${n} — بلاغ الغياب</h3><p>الملاحظ: ${esc(procTxt(c, DAY, SUP_P))} · اختر المرحلة ثم علّم على الغائبين</p></div>
       <div class="db"><div class="pills" style="margin-bottom:6px">${exs.map((e,i)=>`<button type="button" data-gi="${i}" aria-pressed="${i===gi}">الصف ${GRADES[e.g]}<small>${esc(e.name)}${sel[e.id].size?` · ${nf(sel[e.id].size)} غائب`:""}</small></button>`).join("")}</div>
       ${c.st[ex.g].map(o=>{ const on = sel[ex.id].has(o.seat); return `<label class="stu ${on?"abs":""}"><input type="checkbox" data-seat="${o.seat}" ${on?"checked":""}><span class="i num" style="width:44px">${o.seat}</span><span class="nm">${esc(o.name)}</span></label>`; }).join("")}</div>
       <div class="df"><span class="num">الغياب في اللجنة: <b style="color:var(--bad)">${nf(total())}</b></span><span class="sp"></span><button class="big ghost" data-close style="min-height:0;padding:9px 16px">إلغاء</button><button class="big" id="toSign" style="min-height:0;padding:9px 18px">التالي: التوقيع</button></div>`);
@@ -1012,7 +1078,7 @@ function openSupReport(n){
       <div class="db"><div class="sumlist">${sum}</div>
       <div class="sigtwo">
         <div><h4>توقيع المراقب: ${esc(sp.name)}</h4><div class="sigbox"><canvas id="sigA"></canvas><span class="line"></span><span class="hint" id="hA">وقّع هنا</span></div></div>
-        <div><h4>توقيع الملاحظ: ${esc(c.proc)}</h4><div class="sigbox"><canvas id="sigB"></canvas><span class="line"></span><span class="hint" id="hB">وقّع هنا</span></div></div>
+        <div><h4>توقيع الملاحظ: ${esc(procTxt(c, DAY, SUP_P))}</h4><div class="sigbox"><canvas id="sigB"></canvas><span class="line"></span><span class="hint" id="hB">وقّع هنا</span></div></div>
       </div></div>
       <div class="df"><button class="big ghost" id="back" style="min-height:0;padding:9px 16px">رجوع</button><span class="sp"></span><button class="big okb" id="send" disabled style="min-height:0;padding:9px 18px">إرسال إلى الكنترول</button></div>`);
     const A = sigPad($("sigA")), B = sigPad($("sigB"));
@@ -1021,7 +1087,7 @@ function openSupReport(n){
     $("back").onclick = step1;
     $("send").onclick = ()=>{
       const t = clock(), a = putSig(A.data()), b = putSig(B.data());
-      exs.forEach(e=>applyReport(exS(e.id), c, [...sel[e.id]], stamp(DAY, t, sp.name, { proc:c.proc, supSig:a, procSig:b })));
+      exs.forEach(e=>applyReport(exS(e.id), c, [...sel[e.id]], stamp(DAY, t, sp.name, { proc:procOf(c, DAY, SUP_P), supSig:a, procSig:b })));
       addLog({ day:DAY, time:t, who:sp.name }, `أرسل بلاغ غياب اللجنة ${n} موقّعًا مع الملاحظ (${total() ? total()+" غائب" : "لا غياب"})`);
       save(); closeDlg(); renderSup(); toast("أُرسل البلاغ إلى آيباد الكنترول");
     };
@@ -1047,9 +1113,26 @@ document.addEventListener("click", e=>{
   else if (t.dataset.rmabs){ const s = exS(CUR_EX); delete s.abs[t.dataset.rmabs]; save(); renderAll(); }
   else if (t.dataset.scomm) openSupReport(+t.dataset.scomm);
   else if (t.dataset.per){ SUP_P = +t.dataset.per; renderSup(); }
+  else if (t.dataset.ktab){ KTAB = t.dataset.ktab; renderKiosk(); }
+  else if (t.dataset.pp){ PROC_P = +t.dataset.pp; renderProcs(); }
+  else if (t.dataset.pcopy){
+    const src = (S.ex._proc||{})[PK(DAY-1, PROC_P)] || (S.ex._proc||{})[PK(DAY-1, 1)];
+    if (!src || !Object.keys(src).length){ toast(`لا يوجد توزيع محفوظ ليوم ${DAYS[DAY-1].name}`); return; }
+    const m = procMap(DAY, PROC_P); Object.keys(m).forEach(k=>delete m[k]); Object.assign(m, src);
+    addLog({ day:DAY, time:clock(), who:$("ctrlWho").value }, `نسخ توزيع الملاحظين من يوم ${DAYS[DAY-1].name} — ${perName(PROC_P)}`);
+    save(); renderProcs(); toast("تم نسخ التوزيع — عدّل ما تغيّر");
+  }
+  else if (t.dataset.pclear){ if (!confirm("مسح توزيع الملاحظين لهذه الفترة؟")) return; const m = procMap(DAY, PROC_P); Object.keys(m).forEach(k=>delete m[k]); save(); renderProcs(); }
   else if (t.dataset.do) doStep(t.dataset.do, t);
   else if (t.id==="printMin") printForm("minutesToday");
   else if (t.dataset.form) printForm(t.dataset.form);
+});
+
+document.addEventListener("change", e=>{
+  const sel = e.target.closest("select[data-pc]"); if (!sel) return;
+  const m = procMap(DAY, PROC_P), n = sel.dataset.pc;
+  if (sel.value) m[n] = sel.value; else delete m[n];
+  save(); renderProcs();
 });
 
 $("dayPick").innerHTML = DAYS.map((d,i)=>`<option value="${i}">${d.name} ${d.date}</option>`).join("");
