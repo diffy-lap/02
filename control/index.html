@@ -505,14 +505,14 @@ const STAGES = [
 ];
 const stageLabel = k => STAGES.find(x=>x.k===k).label;
 
-/* ============ أسماء الطلاب: تُحمّل بالرمز وتُحفظ على الجهاز ليوم واحد ============ */
+/* ============ أسماء الطلاب: تُحمّل بالرمز وتُحفظ على الجهاز حتى نهاية الاختبارات ============ */
 const ROSTER_API = "https://script.google.com/macros/s/AKfycbyJ5SHZ_fJlP2F-vtkR_lj-bFHLrptMuDCbHuZncugyWqQWIq_W1BShtpmrzknzW2MDMg/exec"; // رابط سكربت الأسماء. إذا كان فارغًا تعمل الصفحة بأرقام الجلوس فقط
 const Roster = {
-  KEY:"waed-control-roster", HOURS:14, map:{}, role:"",
+  KEY:"waed-control-roster", UNTIL:Date.parse("2027-01-08T00:00:00+03:00"), /* آخر اختبار الثلاثاء 5 يناير، ويومان للتقارير */ map:{}, role:"",
   name(seat){ return (this.map[seat]||[])[0] || "—"; },
   id(seat){ return (this.map[seat]||[])[1] || ""; },
   set(o){ this.role = o.role; this.map = {}; o.rows.forEach(x=>{ this.map[x[0]] = [x[1], x[2]||""]; }); },
-  restore(){ try{ const o = JSON.parse(localStorage.getItem(this.KEY)||"null"); if (o && Date.now()-o.t < this.HOURS*36e5) this.set(o); else localStorage.removeItem(this.KEY); }catch(e){} },
+  restore(){ try{ const o = JSON.parse(localStorage.getItem(this.KEY)||"null"); if (o && Date.now() < this.UNTIL) this.set(o); else localStorage.removeItem(this.KEY); }catch(e){} },
   clear(){ localStorage.removeItem(this.KEY); this.map = {}; this.role = ""; },
   async load(code){
     const r = await fetch(ROSTER_API, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify({ code }) }).then(x=>x.json());
@@ -526,7 +526,7 @@ function renderRoster(){
   const on = !!Roster.role, el = $("rosterBar");
   if (!ROSTER_API){ el.innerHTML = ""; return; }
   if (el.dataset.on===String(on)) return; el.dataset.on = on; // لا يُعاد الرسم أثناء كتابة الرمز
-  el.innerHTML = on ? `<div class="rbar"><span>أسماء الطلاب محمّلة على هذا الجهاز لهذا اليوم.</span><button class="lnk" id="rosterOut">مسحها من الجهاز</button></div>`
+  el.innerHTML = on ? `<div class="rbar"><span>أسماء الطلاب محمّلة على هذا الجهاز حتى نهاية الاختبارات.</span><button class="lnk" id="rosterOut">مسحها من الجهاز</button></div>`
     : `<form class="rbar" id="rosterForm"><label for="rosterCode"><b>أسماء الطلاب</b> — اكتب الرمز لتظهر</label><input type="password" id="rosterCode" autocomplete="off" required><button class="big" style="min-height:0;padding:9px 18px">إظهار الأسماء</button></form>`;
 }
 document.addEventListener("submit", async e=>{
