@@ -230,6 +230,10 @@ table.track{width:100%;border-collapse:collapse;font-size:.85rem;min-width:1150p
 .qty{display:flex;align-items:center;gap:10px}
 .qty button{width:52px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-size:1.5rem;font-weight:700}
 .qty input{width:92px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit;text-align:center;font-size:1.3rem;font-weight:700}
+.npap{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;align-items:start}
+.npap>div{display:grid;gap:8px}
+.npap .nt{border:1.5px solid var(--line);background:var(--card);color:inherit;border-radius:14px;min-height:52px;padding:10px 14px;font-weight:700;font-size:1rem}
+.npap .nt[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:var(--on-c)}
 .rbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:.9rem}
 .rbar input{flex:1;min-width:150px;max-width:240px;background:var(--card);color:inherit;border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;font-size:1rem}
 .dr{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
@@ -1134,29 +1138,41 @@ function renderSupNeeds(exs){
   $("supNeeds").innerHTML = (exs.length ? `<button class="big" id="needBtn" style="width:100%;margin-bottom:12px">طلب ورق ناقص للجنة</button>` : "") +
     (l.length ? `<div class="needs">${l.map(n=>`<div class="need ${n.done?"done":""}"><div><b>${needTxt(n)}</b><span class="m">${needSub(n)} · <span class="num">${n.time}</span></span></div>${n.done?`<span class="st ok">أرسله ${esc(n.done.who)} ${n.done.time}</span>`:`<span class="st warn">بانتظار الكنترول</span><button class="big ghost" data-needdel="${n.id}" style="min-height:0;padding:8px 14px;font-size:.9rem">إلغاء الطلب</button>`}</div>`).join("")}</div>` : "");
 }
+// اللجنة ← الاختبار ← ورق الأسئلة أو الإجابة أو كلاهما، ولكل واحد عدده. كل نوع يصل الكنترول طلبًا مستقلًا
 function openNeed(){
   const sp = SUP, p = SUP_P, exs = EXAMS.filter(e=>e.day===DAY && e.p===p);
   if (!exs.length) return;
-  const v = { c: sp.comms.length===1 ? sp.comms[0].n : null, type:null, ex: exs.length===1 ? exs[0].id : null, count:1 };
-  const pr = (k,x) => `data-nk="${k}" data-nv="${x}" aria-pressed="${String(v[k])===String(x)}"`;
-  const ready = ()=>v.c && v.type && v.ex && v.count>=1;
-  const draw = ()=>{
+  const v = { c:null, ex:null, n:{} }; // n: عدد كل نوع مختار
+  const mine = ()=>exs.filter(e=>COMMS.find(x=>x.n===v.c).st[e.g].length);
+  const setC = c=>{ v.c = c; const l = mine(); if (!l.some(e=>e.id===v.ex)) v.ex = l.length===1 ? l[0].id : null; };
+  if (sp.comms.length===1) setC(sp.comms[0].n);
+  const types = ()=>Object.keys(PAPER).filter(k=>k in v.n);
+  const ready = ()=>!!(v.c && v.ex && types().length && types().every(k=>v.n[k]>=1));
+  const draw = focus=>{
     showDlg(`<div class="dh"><h3>طلب ورق ناقص</h3><p>يظهر الطلب مباشرة على آيباد الكنترول</p></div>
       <div class="db">
-        <div class="field" style="margin-top:0"><label>اللجنة</label><div class="cpick">${sp.comms.map(c=>`<button type="button" ${pr("c",c.n)}>${c.n}</button>`).join("")}</div></div>
-        <div class="field"><label>الناقص</label><div class="who-btns">${Object.keys(PAPER).map(k=>`<button type="button" ${pr("type",k)}>${PAPER[k]}</button>`).join("")}</div></div>
-        <div class="field"><label>المرحلة</label><div class="who-btns">${exs.map(e=>`<button type="button" ${pr("ex",e.id)}>الصف ${GRADES[e.g]} — ${esc(e.name)}</button>`).join("")}</div></div>
-        <div class="field"><label for="nCount">العدد</label><div class="qty"><button type="button" id="nInc" aria-label="زيادة">+</button><input id="nCount" class="num" type="number" inputmode="numeric" min="1" max="99" value="${v.count||""}"><button type="button" id="nDec" aria-label="إنقاص">−</button></div></div>
+        <div class="field" style="margin-top:0"><label>اللجنة</label><div class="cpick">${sp.comms.map(c=>`<button type="button" data-nc="${c.n}" aria-pressed="${v.c===c.n}">${c.n}</button>`).join("")}</div></div>
+        ${v.c ? `<div class="field"><label>الاختبار</label><div class="who-btns">${mine().map(e=>`<button type="button" data-nx="${e.id}" aria-pressed="${v.ex===e.id}">${esc(e.name)} — الصف ${GRADES[e.g]}</button>`).join("") || "لا يوجد طلاب لهذه الفترة في هذه اللجنة."}</div></div>` : ""}
+        ${v.ex ? `<div class="field"><label>الناقص — يمكن اختيار الاثنين</label><div class="npap">${["a","q"].map(k=>`<div><button type="button" class="nt" data-nt="${k}" aria-pressed="${k in v.n}">${PAPER[k]}</button>${k in v.n ? `<label for="nCount_${k}">اكتب العدد</label><div class="qty"><button type="button" data-inc="${k}" aria-label="زيادة ${PAPER[k]}">+</button><input id="nCount_${k}" data-cnt="${k}" class="num" type="number" inputmode="numeric" min="1" max="99" value="${v.n[k]||""}"><button type="button" data-dec="${k}" aria-label="إنقاص ${PAPER[k]}">−</button></div>` : ""}</div>`).join("")}</div></div>` : ""}
       </div>
       <div class="df"><span class="sp"></span><button class="big ghost" data-close style="min-height:0;padding:9px 16px">إلغاء</button><button class="big okb" id="nSend" style="min-height:0;padding:9px 18px" ${ready()?"":"disabled"}>إرسال للكنترول</button></div>`);
-    document.querySelectorAll("[data-nk]").forEach(b=>b.onclick=()=>{ v[b.dataset.nk] = b.dataset.nk==="c" ? +b.dataset.nv : b.dataset.nv; draw(); });
-    $("nInc").onclick = ()=>{ v.count = Math.min(99, v.count+1); draw(); };
-    $("nDec").onclick = ()=>{ v.count = Math.max(1, v.count-1); draw(); };
-    $("nCount").oninput = e=>{ v.count = Math.min(99, Math.max(0, Math.floor(+e.target.value)||0)); $("nSend").disabled = !ready(); };
+    const all = (q,f)=>document.querySelectorAll(q).forEach(f);
+    const set = (k,x)=>{ v.n[k] = Math.min(99, Math.max(0, Math.floor(x)||0)); $("nSend").disabled = !ready(); };
+    all("[data-nc]", b=>b.onclick=()=>{ setC(+b.dataset.nc); draw(); });
+    all("[data-nx]", b=>b.onclick=()=>{ v.ex = b.dataset.nx; draw(); });
+    all("[data-nt]", b=>b.onclick=()=>{ const k = b.dataset.nt; if (k in v.n){ delete v.n[k]; draw(); } else { v.n[k] = 0; draw(k); } });
+    all("[data-cnt]", i=>i.oninput=()=>{ set(i.dataset.cnt, +i.value); if (+i.value>99) i.value = 99; });
+    all("[data-inc]", b=>b.onclick=()=>{ const k = b.dataset.inc; set(k, v.n[k]+1); $("nCount_"+k).value = v.n[k]; });
+    all("[data-dec]", b=>b.onclick=()=>{ const k = b.dataset.dec; set(k, Math.max(1, v.n[k]-1)); $("nCount_"+k).value = v.n[k]; });
+    if (focus) $("nCount_"+focus).focus();
     $("nSend").onclick = ()=>{
+      if (!ready()) return;
       if (RELAY && !Sync.gen){ toast("لا يوجد اتصال — لم يُرسل الطلب"); return; }
-      const n = { day:DAY, p, sup:sp.id, who:sp.name, time:clock(), c:v.c, type:v.type, ex:v.ex, count:v.count };
-      S.needs[rid()] = n; addLog(n, `طلب ورق ناقص — ${needTxt(n)} (الصف ${GRADES[exBy(n.ex).g]})`, n.ex);
+      const time = clock();
+      types().forEach(k=>{
+        const n = { day:DAY, p, sup:sp.id, who:sp.name, time, c:v.c, type:k, ex:v.ex, count:v.n[k] };
+        S.needs[rid()] = n; addLog(n, `طلب ورق ناقص — ${needTxt(n)} (الصف ${GRADES[exBy(n.ex).g]})`, n.ex);
+      });
       save(); closeDlg(); renderAll(); toast(RELAY && Sync.ok===false ? "لا يوجد اتصال — يُرسل الطلب عند عودته" : "أُرسل الطلب إلى الكنترول");
     };
   };
@@ -1438,8 +1454,8 @@ const Sync = {
         this.snap = this.clone(S); this.cache();
         DAY = S.day ?? DAY; $("dayPick").value = DAY;
         if (!(dlg.open && ROLE!=="admin")) renderAll();
-        const nd = fresh.filter(l=>/^طلب ورق ناقص/.test(l.what)).pop();
-        if (nd && ROLE==="kiosk"){ renderKNeeds(); toast(nd.what); }
+        const nd = fresh.filter(l=>/^طلب ورق ناقص/.test(l.what)).map(l=>l.what);
+        if (nd.length && ROLE==="kiosk"){ renderKNeeds(); toast(nd.join("، ")); }
         const rep = fresh.filter(l=>/بلاغ غياب/.test(l.what)).pop();
         if (rep && ROLE==="kiosk") toast(`وصل ${rep.what.split(" موقّعًا")[0].replace("أرسل ","")} من ${rep.who}`);
       }
