@@ -230,6 +230,14 @@ table.track{width:100%;border-collapse:collapse;font-size:.85rem;min-width:1150p
 .qty{display:flex;align-items:center;gap:10px}
 .qty button{width:52px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-size:1.5rem;font-weight:700}
 .qty input{width:92px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit;text-align:center;font-size:1.3rem;font-weight:700}
+.abf{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px;margin:16px 0 10px}
+.abf label{display:grid;gap:4px;font-size:.85rem;font-weight:600}
+.abf .q{flex:1;min-width:200px}
+.abf select,.abf input{background:var(--card);color:inherit;border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;font:inherit;font-size:1rem;width:100%}
+.abt{width:100%;border-collapse:collapse;font-size:.92rem;min-width:620px}
+.abt th{font-size:.8rem;color:var(--muted);text-align:start;padding:8px 10px;border-bottom:1px solid var(--line)}
+.abt td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.abt td div+div{margin-top:4px}
 .kabs{border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;margin:0 0 14px}
 .kabs summary{cursor:pointer;font-weight:600}
 .kabs .sumlist{margin-top:10px;max-height:320px;overflow:auto}
@@ -413,7 +421,17 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
   <!-- ===== آيباد الكنترول ===== -->
   <div id="v-kiosk" class="hidden">
     <div id="kNeeds" style="margin-top:14px"></div>
-    <div class="ktabs" role="tablist"><button data-ktab="exams" aria-pressed="true">مواد اليوم</button><button data-ktab="procs" aria-pressed="false">توزيع الملاحظين</button></div>
+    <div class="ktabs" role="tablist"><button data-ktab="exams" aria-pressed="true">مواد اليوم</button><button data-ktab="absent" aria-pressed="false">سجل الغياب</button><button data-ktab="procs" aria-pressed="false">توزيع الملاحظين</button></div>
+    <div id="absView" class="hidden">
+      <div class="abf">
+        <label>اليوم <select id="abDay"></select></label>
+        <label>الصف <select id="abGrade"><option value="">كل الصفوف</option></select></label>
+        <label class="q">بحث <input id="abQ" type="search" autocomplete="off" placeholder="الاسم أو رقم الجلوس أو الهوية"></label>
+        <button class="big ghost" data-form="absence" style="min-height:0;padding:9px 16px;font-size:.9rem">طباعة كشف الغياب</button>
+      </div>
+      <p class="muted" id="abSum" style="margin:0 0 8px"></p>
+      <div class="panel tscroll" id="abList"></div>
+    </div>
     <div id="procView" class="hidden"></div>
     <div class="kiosk-top" id="kTop">
       <h2>مواد اليوم</h2><span class="sp"></span>
@@ -1027,10 +1045,22 @@ function renderKAbs(){
   const d = $("kAbs").firstElementChild; if (d) d.ontoggle = ()=>{ KABS = d.open; };
 }
 let KABS = true;
+// سجل الغياب: سطر لكل طالب ومعه كل المواد التي غاب عنها. الفلاتر خارج الجدول حتى لا تضيع الكتابة عند وصول بلاغ جديد
+const digits = v => String(v).replace(/[٠-٩]/g, d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)), plain = v => digits(v).replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[\u064B-\u0652ـ]/g,"").replace(/\s+/g," ").trim();
+function renderAbs(){
+  const d = $("abDay").value, g = $("abGrade").value, q = plain($("abQ").value), ids = Roster.role==="ctl", by = {};
+  const exs = EXAMS.filter(e=>(d==="" || e.day===+d) && (g==="" || e.g===+g)).sort(exOrder);
+  exs.forEach(ex=>Object.entries(sx(ex).abs).forEach(([seat,a])=>{ (by[seat] = by[seat] || []).push({ ex, a }); }));
+  const all = Object.keys(by).map(Number).filter(k=>!q || plain(SEAT[k].name).includes(q) || String(k).startsWith(q) || (ids && Roster.id(k).startsWith(q))).sort((a,b)=>SEAT[a].g-SEAT[b].g || a-b);
+  $("abSum").innerHTML = `الطلاب الغائبون: <b class="num">${nf(all.length)}</b> · مجموع الغياب عن المواد: <b class="num">${nf(all.reduce((n,k)=>n+by[k].length,0))}</b>${Roster.role ? "" : " · اكتب الرمز أعلى الصفحة لتظهر الأسماء"}`;
+  $("abList").innerHTML = all.length ? `<table class="abt"><thead><tr><th>الطالب</th><th>رقم الجلوس</th>${ids?"<th>رقم الهوية</th>":""}<th>الصف</th><th>اللجنة</th><th>المواد التي غاب عنها</th></tr></thead><tbody>${all.map(k=>`<tr><td><b>${esc(SEAT[k].name)}</b></td><td class="num">${k}</td>${ids?`<td class="num">${esc(Roster.id(k))}</td>`:""}<td>${GRADES[SEAT[k].g]}</td><td class="num">${SEAT[k].c}</td><td>${by[k].map(({ex,a})=>`<div>${esc(ex.name)} <span class="muted">— ${DAYS[ex.day].name} · ${a.src==="sup"?"بلاغ المراقب":"أضافه الكنترول"} ${esc(a.who)} <span class="num">${a.time}</span></span></div>`).join("")}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty">${q ? "لا توجد نتيجة لهذا البحث." : "لا يوجد غياب مسجّل."}</div>`;
+}
 function renderKiosk(){
   renderKNeeds();
   document.querySelectorAll("[data-ktab]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ktab===KTAB));
-  ["kTop","kLate","kAbs","exPills","flow"].forEach(id=>$(id).classList.toggle("hidden", KTAB!=="exams")); $("procView").classList.toggle("hidden", KTAB!=="procs");
+  ["kTop","kLate","kAbs","exPills","flow"].forEach(id=>$(id).classList.toggle("hidden", KTAB!=="exams")); $("procView").classList.toggle("hidden", KTAB!=="procs"); $("absView").classList.toggle("hidden", KTAB!=="absent");
+  if (KTAB==="absent") return renderAbs();
   if (KTAB==="procs") return renderProcs();
   renderLate(); renderKAbs();
   const todays = EXAMS.filter(e=>e.day===DAY);
@@ -1418,6 +1448,9 @@ document.addEventListener("change", e=>{
 });
 
 $("dayPick").innerHTML = DAYS.map((d,i)=>`<option value="${i}">${d.name} ${d.date}</option>`).join("");
+$("abDay").innerHTML = `<option value="">كل الأيام</option>` + DAYS.map((d,i)=>`<option value="${i}">${d.name} ${d.date}</option>`).join("");
+$("abGrade").innerHTML += GRADES.map((g,i)=>`<option value="${i}">${g} الثانوي</option>`).join("");
+$("abDay").onchange = $("abGrade").onchange = $("abQ").oninput = ()=>renderAbs();
 $("dayPick").onchange = e=>{ DAY = +e.target.value; renderAll(); };
 $("ctrlWho").innerHTML = CONTROL.map(n=>`<option>${esc(n)}</option>`).join("");
 
