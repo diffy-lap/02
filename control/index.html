@@ -230,6 +230,16 @@ table.track{width:100%;border-collapse:collapse;font-size:.85rem;min-width:1150p
 .qty{display:flex;align-items:center;gap:10px}
 .qty button{width:52px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-size:1.5rem;font-weight:700}
 .qty input{width:92px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit;text-align:center;font-size:1.3rem;font-weight:700}
+.lateb{border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;margin:0 0 14px}
+.lateb .h{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
+.lateb .h .muted{font-size:.85rem}
+.lateb .g{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin-top:10px}
+.lateb label{display:grid;gap:2px;font-weight:600;font-size:.95rem}
+.lateb small{font-weight:400;font-size:.78rem;color:var(--muted)}
+.lateb input{width:130px;height:48px;text-align:center;font-size:1.2rem;font-weight:700;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:inherit}
+.lateb .t{display:grid;justify-items:center;font-size:.85rem;min-width:64px}
+.lateb .t b{font-size:1.5rem;line-height:1.5}
+.lateb .big{min-height:48px;padding:8px 24px}
 .abf{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px;margin:16px 0 10px}
 .abf label{display:grid;gap:4px;font-size:.85rem;font-weight:600}
 .abf .q{flex:1;min-width:200px}
@@ -427,7 +437,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
         <label>اليوم <select id="abDay"></select></label>
         <label>الصف <select id="abGrade"><option value="">كل الصفوف</option></select></label>
         <label class="q">بحث <input id="abQ" type="search" autocomplete="off" placeholder="الاسم أو رقم الجلوس أو الهوية"></label>
-        <button class="big ghost" data-form="absence" style="min-height:0;padding:9px 16px;font-size:.9rem">طباعة كشف الغياب</button>
+        <button class="big ghost" id="abPrint" style="min-height:0;padding:9px 16px;font-size:.9rem">طباعة الكشف</button>
       </div>
       <p class="muted" id="abSum" style="margin:0 0 8px"></p>
       <div class="panel tscroll" id="abList"></div>
@@ -966,10 +976,11 @@ function formDelivery(){
       <tr class="sub"><th>المادة</th><th>معلم المادة</th><th>تاريخ التسليم</th><th>الأوراق</th><th>الغياب</th><th style="width:15%">التوقيع</th><th class="ctl">المستلم</th><th class="ctl" style="width:12%">التوقيع</th></tr></thead><tbody>${rows}</tbody></table>
       ${pFootHtml()}</section>`]);
 }
-function formAbsence(){
+function formAbsence(day="", grade=""){ // بدون تحديد: كل الأيام والصفوف
   const PER = 18, pages = [];
   GRADES.forEach((g,gi)=>{
-    const exs = EXAMS.filter(e=>e.g===gi).sort(exOrder), who = {};
+    if (grade!=="" && gi!==+grade) return;
+    const exs = EXAMS.filter(e=>e.g===gi && (day==="" || e.day===+day)).sort(exOrder), who = {};
     exs.forEach(ex=>Object.entries((S.ex[ex.id]||{}).abs||{}).forEach(([seat])=>{ (who[seat] = who[seat] || new Set()).add(ex.id); }));
     const seats = Object.keys(who).map(Number).sort((a,b)=>a-b);
     const head = `<thead><tr><th style="width:4%">م</th><th>اسم الطالب</th><th style="width:11%">رقم الهوية</th><th style="width:8%">رقم الجلوس</th><th style="width:6%">اللجنة</th>${exs.map(ex=>`<th>${esc(ex.name)}<br><small style="color:#cfe">${DAYS[ex.day].name}</small></th>`).join("")}<th style="width:12%">ملاحظة</th></tr></thead>`;
@@ -979,11 +990,11 @@ function formAbsence(){
       const rows = ch.length ? ch.map((seat,i)=>`<tr><td>${ci*PER+i+1}</td><td class="start">${esc(SEAT[seat].name)}</td><td>${esc(Roster.id(seat))}</td><td>${seat}</td><td>${SEAT[seat].c}</td>${exs.map(ex=>who[seat].has(ex.id)?`<td class="ab">غ</td>`:"<td></td>").join("")}<td></td></tr>`).join("")
         : `<tr><td colspan="${exs.length+6}" class="empty">لا يوجد غياب مسجّل</td></tr>`;
       const pg = chunks.length > 1 ? ` <small style="font-size:12px;color:#5F6A85">(${ci+1} من ${chunks.length})</small>` : "";
-      pages.push(`<section class="page">${pHead()}<h1>كشف الغياب اليومي — الصف ${g}${pg}</h1>
+      pages.push(`<section class="page">${pHead()}<h1>كشف الغياب اليومي — الصف ${g}${day==="" ? "" : ` — ${DAYS[+day].name} ${DAYS[+day].date}هـ`}${pg}</h1>
         <table>${head}<tbody>${rows}${ci===chunks.length-1?tot:""}</tbody></table>${pFootHtml()}</section>`);
     });
   });
-  printDoc("كشف الغياب اليومي", "landscape", pages);
+  printDoc(`كشف الغياب اليومي${day==="" ? "" : ` - ${DAYS[+day].name} ${DAYS[+day].date.replace(/\//g,"-")}`}`, "landscape", pages);
 }
 function gradeTables(cols, cell){
   return GRADES.map((g,gi)=>{
@@ -1251,28 +1262,26 @@ const dayNums = ex => { const total = COMMS.reduce((a,c)=>a+c.st[ex.g].length,0)
   return { total, absent, present:total-absent, reps:Object.keys(sx(ex).reps||{}).length }; };
 const lateOf = ex => (sx(ex).late||{}).n; // غير معرّف = لم يسجله الكنترول بعد
 const dailyStale = (rp,d) => dayExams(d).some(e=>((rp.rows||{})[e.id]||{}).absent !== dayNums(e).absent);
+// خانات المتأخرين: الخانة الفارغة تعني «لم يُسجَّل»، والمكتوب لا يضيع عند وصول تحديث قبل الحفظ
+let LATE_D = null;
 function renderLate(){
-  const exs = dayExams(DAY), done = exs.filter(e=>lateOf(e)!==undefined), sum = done.reduce((a,e)=>a+lateOf(e),0);
-  $("kLate").innerHTML = !exs.length ? "" : `<div class="rbar" style="margin:0 0 14px"><span style="flex:1;min-width:200px"><b>المتأخرون اليوم${done.length?`: <span class="num">${nf(sum)}</span>`:""}</b><br><span class="muted">${done.length ? exs.map(e=>`الصف ${GRADES[e.g]} (${esc(e.name)}): <span class="num">${lateOf(e) ?? "—"}</span>`).join(" · ") : "لم يُسجَّل بعد — ينتقل تلقائيًا إلى تقرير سير الاختبار"}</span></span><button class="big ${done.length?"ghost":""}" id="lateBtn" style="min-height:0;padding:10px 18px">${done.length?"تعديل المتأخرين":"تسجيل المتأخرين"}</button></div>`;
-}
-function openLate(){
-  const day = DAY, exs = dayExams(day), v = {}; if (!exs.length) return;
-  exs.forEach(e=>v[e.id] = lateOf(e) ?? 0);
-  const cap = e => dayNums(e).total, clamp = (e,n) => Math.min(cap(e), Math.max(0, Math.floor(+n)||0));
-  const total = () => { $("lateSum").textContent = nf(exs.reduce((a,e)=>a+v[e.id],0)); };
-  showDlg(`<div class="dh"><h3>عدد المتأخرين</h3><p>${DAYS[day].name} ${DAYS[day].date} · ينتقل إلى تقرير سير الاختبار</p></div>
-    <div class="db">${exs.map(e=>`<div class="field"><label for="lt-${e.id}">الصف ${GRADES[e.g]} — ${esc(e.name)} <span class="muted">· ${perName(e.p)}</span></label><div class="qty"><button type="button" data-ls="1" data-le="${e.id}" aria-label="زيادة">+</button><input id="lt-${e.id}" class="num" type="number" inputmode="numeric" min="0" max="${cap(e)}" value="${v[e.id]}"><button type="button" data-ls="-1" data-le="${e.id}" aria-label="إنقاص">−</button></div></div>`).join("")}
-      <div class="al info" style="margin-top:14px;font-size:1.05rem"><b style="flex:1">المجموع</b><b class="num" id="lateSum"></b></div></div>
-    <div class="df"><span class="sp"></span><button class="big ghost" data-close style="min-height:0;padding:9px 16px">إلغاء</button><button class="big okb" id="lateOk" style="min-height:0;padding:9px 18px">حفظ</button></div>`);
-  total();
-  document.querySelectorAll("[data-ls]").forEach(b=>b.onclick=()=>{ const e = exBy(b.dataset.le); v[e.id] = clamp(e, v[e.id] + +b.dataset.ls); $("lt-"+e.id).value = v[e.id]; total(); });
-  exs.forEach(e=>{ $("lt-"+e.id).oninput = x=>{ v[e.id] = clamp(e, x.target.value); total(); }; });
+  const day = DAY, exs = dayExams(day), box = $("kLate");
+  if (LATE_D && LATE_D.day===day) return; LATE_D = null;
+  if (!exs.length){ box.innerHTML = ""; return; }
+  const cap = e => dayNums(e).total, last = exs.map(e=>sx(e).late).filter(Boolean).sort((a,b)=>b.time.localeCompare(a.time))[0];
+  box.innerHTML = `<div class="lateb"><div class="h"><b>المتأخرون — ${DAYS[day].name}</b><span class="muted">${last ? `سجّله ${esc(last.who)} <span class="num">${last.time}</span>` : "اكتب عدد المتأخرين لكل صف، وينتقل تلقائيًا إلى تقرير سير الاختبار"}</span></div>
+    <div class="g">${exs.map(e=>`<label>الصف ${GRADES[e.g]}<small>${esc(e.name)}${e.p===2?" · الفترة الثانية":""}</small><input type="number" inputmode="numeric" min="0" max="${cap(e)}" data-late="${e.id}" value="${lateOf(e) ?? ""}" placeholder="—"></label>`).join("")}
+      <div class="t">المجموع<b class="num" id="lateSum"></b></div><button class="big okb" id="lateOk" disabled>حفظ</button></div></div>`;
+  const inp = [...box.querySelectorAll("[data-late]")], val = x => x.value==="" ? null : Math.min(+x.max, Math.max(0, Math.floor(+x.value)||0));
+  const sum = () => { $("lateSum").textContent = nf(inp.reduce((a,x)=>a+(val(x)||0),0)); };
+  sum();
+  inp.forEach(x=>{ x.oninput = ()=>{ if (+x.value > +x.max) x.value = x.max; LATE_D = { day }; $("lateOk").disabled = false; sum(); }; });
   $("lateOk").onclick = ()=>{
     if (RELAY && !Sync.gen){ toast("لا يوجد اتصال — لم يُحفظ العدد"); return; }
-    const st = { day, time:clock(), who:$("ctrlWho").value };
-    exs.forEach(e=>{ exS(e.id).late = { ...st, n:v[e.id] }; });
-    addLog(st, `سجّل المتأخرين: ${exs.map(e=>`${e.name} ${v[e.id]}`).join("، ")} — المجموع ${exs.reduce((a,e)=>a+v[e.id],0)}`);
-    save(); closeDlg(); renderAll(); toast("حُفظ عدد المتأخرين");
+    const st = { day:today(), time:clock(), who:$("ctrlWho").value }, set = [];
+    inp.forEach(x=>{ const e = exBy(x.dataset.late), n = val(x); if (n===(lateOf(e) ?? null)) return; if (n===null) delete exS(e.id).late; else exS(e.id).late = { ...st, n }; set.push(`${e.name} ${n ?? "بدون"}`); });
+    LATE_D = null; if (set.length){ addLog(st, `سجّل المتأخرين: ${set.join("، ")}`); save(); sent("حُفظ عدد المتأخرين، وانتقل إلى تقرير سير الاختبار"); }
+    renderAll();
   };
 }
 function renderSupDaily(todays){
@@ -1412,7 +1421,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.rmabs){ const s = exS(CUR_EX); delete s.abs[t.dataset.rmabs]; save(); renderAll(); }
   else if (t.id==="needBtn") openNeed();
   else if (t.id==="dailyBtn") openDaily();
-  else if (t.id==="lateBtn") openLate();
+  else if (t.id==="abPrint") formAbsence($("abDay").value, $("abGrade").value);
   else if (t.id==="rosterOut"){ Roster.clear(); renderAll(); }
   else if (t.dataset.needok) needDone(t.dataset.needok);
   else if (t.dataset.needdel) needCancel(t.dataset.needdel);
