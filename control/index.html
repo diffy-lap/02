@@ -582,7 +582,7 @@ const exBy = id => EXAMS.find(e=>e.id===id);
 /* ============ الحالة ============ */
 // رابط سكربت المزامنة (Apps Script). إذا كان فارغًا تبقى البيانات في هذا المتصفح فقط
 const RELAY = "https://script.google.com/macros/s/AKfycbw0wjlqefbNk8WZR1W80BXhmyJfG6KA3X-iiJ6r30pnUMv4HP3Q0JewCybCUSLIJPdw/exec";
-const KEY = "waed-control-demo-v4";
+const KEY = "waed-control-demo-v5";
 let S, DAY = 2;
 function blank(){ return { day:2, ex:{}, log:[], sigs:{}, needs:{}, daily:{} }; }
 function exS(id){ return S.ex[id] || (S.ex[id] = { dist:{}, recv:{}, abs:{}, reps:{} }); }
@@ -600,19 +600,22 @@ function sigPad(canvas){
   const dpr = Math.max(1, window.devicePixelRatio||1), ctx = canvas.getContext("2d");
   const fit = ()=>{ const r = canvas.getBoundingClientRect(); canvas.width = r.width*dpr; canvas.height = r.height*dpr; ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = "#0E1A3A"; ctx.lineWidth = 2.6*dpr; };
   fit();
-  let down = false, last = null, empty = true;
+  let down = false, last = null, empty = true, strokes = [];
+  const W = 420, unit = p => [Math.round(p[0]*W/canvas.width*10)/10, Math.round(p[1]*W/canvas.width*10)/10];
   const pos = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX-r.left)*dpr, (e.clientY-r.top)*dpr]; };
-  canvas.onpointerdown = e => { down = true; last = pos(e); canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.arc(last[0], last[1], ctx.lineWidth/2, 0, 7); ctx.fillStyle = "#0E1A3A"; ctx.fill(); empty = false; onChange(); };
-  canvas.onpointermove = e => { if (!down) return; const p = pos(e); ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); last = p; };
+  canvas.onpointerdown = e => { down = true; last = pos(e); canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.arc(last[0], last[1], ctx.lineWidth/2, 0, 7); ctx.fillStyle = "#0E1A3A"; ctx.fill(); empty = false; strokes.push([unit(last)]); onChange(); };
+  canvas.onpointermove = e => { if (!down) return; const p = pos(e); ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); last = p;
+    const k = strokes[strokes.length-1], u = unit(p), z = k[k.length-1]; if (Math.hypot(u[0]-z[0], u[1]-z[1]) >= 1.5) k.push(u); };
   canvas.onpointerup = canvas.onpointercancel = () => { down = false; };
   let onChange = ()=>{};
   return {
-    clear(){ ctx.clearRect(0,0,canvas.width,canvas.height); empty = true; onChange(); },
+    clear(){ ctx.clearRect(0,0,canvas.width,canvas.height); empty = true; strokes = []; onChange(); },
     isEmpty: ()=>empty,
     onchange(fn){ onChange = fn; },
-    data(){ // تصغير التوقيع قبل حفظه
-      const o = document.createElement("canvas"); o.width = 420; o.height = Math.round(420*canvas.height/canvas.width);
-      o.getContext("2d").drawImage(canvas, 0, 0, o.width, o.height); return o.toDataURL("image/png");
+    data(){ // يُحفظ التوقيع خطوطًا (SVG) لأن سكربت المزامنة يرفض ما زاد على 49 ألف حرف
+      const step = Math.ceil(strokes.reduce((a,k)=>a+k.length,0)/1500) || 1, H = Math.round(W*canvas.height/canvas.width);
+      const d = strokes.map(k=>"M" + (k.length===1 ? [k[0],k[0]] : k.filter((_,i)=>i%step===0 || i===k.length-1)).map(p=>p.join(" ")).join("L")).join("");
+      return "data:image/svg+xml;base64," + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="#0E1A3A" stroke-width="${Math.round(2.6*dpr*W/canvas.width*10)/10}" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
     }
   };
 }
@@ -729,7 +732,7 @@ function lateness(ex, I){
 const $ = id => document.getElementById(id);
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nf = n => new Intl.NumberFormat("ar-SA-u-nu-latn").format(n);
-function toast(m){ const t=document.createElement("div"); t.className="toast"; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2400); }
+function toast(m, ms=2400){ const t=document.createElement("div"); t.className="toast"; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),ms); }
 const dlg = $("dlg");
 function showDlg(html){ $("dlgBody").innerHTML = html; if (!dlg.open) dlg.showModal(); }
 function closeDlg(){ dlg.close(); }
@@ -1396,6 +1399,10 @@ $("ctrlWho").innerHTML = CONTROL.map(n=>`<option>${esc(n)}</option>`).join("");
 const Sync = {
   gen:null, n:0, base:null, snap:null, q:[], busy:false, pulling:false, mute:false, ok:null,
   clone: o => JSON.parse(JSON.stringify(o)),
+  // سكربت المزامنة يقبل ex وlog وsigs وday فقط، فتُنقل الطلبات والتقرير تحت ex ثم تعود إلى مكانها عند الاستلام
+  EXTRA:["needs","daily"],
+  wire(p){ return this.EXTRA.includes(p[0][0]) ? [["ex","#"+p[0][0],...p[0].slice(1)], ...p.slice(1)] : p; },
+  unwire(p){ const k = p[0][0]==="ex" && String(p[0][1]||""); return k && k[0]==="#" ? [[k.slice(1),...p[0].slice(2)], ...p.slice(1)] : p; },
   diff(a, b, path, out){
     if (path.length===1 && path[0]==="log"){ const ids = new Set(a.map(x=>x.id)); b.forEach(x=>{ if (!ids.has(x.id)) out.push([["log"], x, "push"]); }); return; }
     const obj = v => v && typeof v==="object" && !Array.isArray(v);
@@ -1429,19 +1436,24 @@ const Sync = {
     if (this.busy || !this.q.length) return; this.busy = true;
     const batch = this.q.splice(0);
     try{
-      const r = await this.post({ gen:this.gen, patches:batch }); this.status(true);
+      const r = await this.post({ gen:this.gen, patches:batch.map(p=>this.wire(p)) }); this.status(true);
       if (!r.ok && r.error==="gen") toast("أُعيد ضبط البيانات من جهاز آخر");
-      else if (!r.ok) toast("تعذّر حفظ آخر عملية");
+      else if (!r.ok) this.bad = true;
     }catch(e){ this.q.unshift(...batch); this.status(false); setTimeout(()=>this.flush(), 4000); }
     this.busy = false;
-    if (this.q.length) this.flush(); else this.pull();
+    if (this.q.length) return this.flush();
+    if (this.bad){ this.bad = false; this.gen = null; this.n = 0; alert("لم تُحفظ آخر عملية ولم تصل إلى الأجهزة الأخرى. أعد المحاولة، وإن تكررت أبلغ الكنترول."); } // تعود الشاشة إلى المحفوظ فعلًا
+    this.pull();
   },
   async pull(){
     if (this.pulling) return; this.pulling = true;
+    const g0 = this.gen;
     try{
       const r = await fetch(`${RELAY}?gen=${encodeURIComponent(this.gen||"")}&since=${this.n}`).then(x=>x.json());
       this.status(true);
       if (!r.ok) throw 0;
+      if (this.gen!==g0){ this.pulling = false; return this.pull(); } // تغيّرت الحالة أثناء الطلب
+      r.ops = r.ops.map(p=>this.unwire(p));
       let fresh = [], changed = false;
       if (r.gen!==this.gen){
         this.gen = r.gen; this.base = r.base; this.q = [];
@@ -1455,9 +1467,9 @@ const Sync = {
         DAY = S.day ?? DAY; $("dayPick").value = DAY;
         if (!(dlg.open && ROLE!=="admin")) renderAll();
         const nd = fresh.filter(l=>/^طلب ورق ناقص/.test(l.what)).map(l=>l.what);
-        if (nd.length && ROLE==="kiosk"){ renderKNeeds(); toast(nd.join("، ")); }
+        if (nd.length && ROLE==="kiosk"){ renderKNeeds(); toast(nd.join("، "), 9000); }
         const rep = fresh.filter(l=>/بلاغ غياب/.test(l.what)).pop();
-        if (rep && ROLE==="kiosk") toast(`وصل ${rep.what.split(" موقّعًا")[0].replace("أرسل ","")} من ${rep.who}`);
+        if (rep && ROLE==="kiosk") toast(`وصل ${rep.what.split(" موقّعًا")[0].replace("أرسل ","")} من ${rep.who}`, 9000);
       }
     }catch(e){ this.status(false); }
     this.pulling = false;
@@ -1472,8 +1484,8 @@ $("seedBtn").onclick = async ()=>{ if (!confirm("استبدال البيانات
   if (RELAY){ if (await Sync.reset("seed", 2)) toast("تم تحميل بيانات تجريبية على كل الأجهزة"); return; }
   seed(); DAY = S.day; $("dayPick").value = DAY; renderAll(); toast("تم تحميل بيانات تجريبية"); };
 $("clearBtn").onclick = async ()=>{ if (!confirm("مسح كل البيانات والبدء من الصفر؟")) return;
-  if (RELAY){ if (await Sync.reset("blank", 0)) toast("بدأت من الصفر — يوم الأحد — على كل الأجهزة"); return; }
-  S = blank(); S.day = 0; DAY = 0; save(); $("dayPick").value = 0; renderAll(); toast("بدأت من الصفر — يوم الأحد"); };
+  if (RELAY){ if (await Sync.reset("blank", 0)) toast(`بدأت من الصفر — يوم ${DAYS[0].name} — على كل الأجهزة`); return; }
+  S = blank(); S.day = 0; DAY = 0; save(); $("dayPick").value = 0; renderAll(); toast(`بدأت من الصفر — يوم ${DAYS[0].name}`); };
 dlg.addEventListener("close", ()=>{ if (ROLE!=="admin") renderAll(); });
 
 const BASE = location.href.split(/[?#]/)[0];
