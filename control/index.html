@@ -234,6 +234,12 @@ table.track{width:100%;border-collapse:collapse;font-size:.85rem;min-width:1150p
 .ksig>div{display:grid;justify-items:center;align-content:space-between;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center;font-size:.92rem}
 .ksig img{height:56px;max-width:100%;background:#fff;border-radius:8px}
 .ksig .big{min-height:0;padding:8px 20px;font-size:.92rem}
+.kgate{max-width:420px;margin:48px auto;padding:28px 24px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;display:grid;gap:10px}
+.kgate.hidden{display:none}
+.kgate h2,.kgate p{margin:0}
+.kgate label{font-weight:600;margin-top:8px}
+.kgate input{height:52px;text-align:center;font-size:1.3rem;letter-spacing:.15em;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:inherit}
+.kgate .gerr{color:var(--bad);font-weight:600;min-height:1.6em}
 .lateb{border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;margin:0 0 14px}
 .lateb .h{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
 .lateb .h .muted{font-size:.85rem}
@@ -434,6 +440,14 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
   </div>
 
   <!-- ===== آيباد الكنترول ===== -->
+  <form id="kGate" class="kgate hidden">
+    <h2>صفحة الكنترول</h2>
+    <p class="muted">لأعضاء الكنترول فقط. اكتب رمز الكنترول للدخول، ويُحفظ على هذا الجهاز حتى نهاية الاختبارات.</p>
+    <label for="gateCode">رمز الكنترول</label>
+    <input type="password" id="gateCode" autocomplete="off" required>
+    <button class="big" id="gateBtn">دخول</button>
+    <p class="gerr" id="gateErr" role="alert"></p>
+  </form>
   <div id="v-kiosk" class="hidden">
     <div id="kNeeds" style="margin-top:14px"></div>
     <div class="ktabs" role="tablist"><button data-ktab="exams" aria-pressed="true">مواد اليوم</button><button data-ktab="absent" aria-pressed="false">سجل الغياب</button><button data-ktab="procs" aria-pressed="false">توزيع الملاحظين</button></div>
@@ -1456,7 +1470,23 @@ function openSupReport(n){
 }
 
 /* ============ التشغيل ============ */
-function renderAll(){ renderHead(); renderRoster(); if (ROLE==="admin") renderAdmin(); else if (ROLE==="sup") renderSup(); else renderKiosk(); }
+// صفحة الكنترول لا تُفتح إلا برمز الكنترول. يتحقق منه السكربت الخاص، ولا يُكتب الرمز هنا لأن المستودع عام
+const gated = () => !!ROSTER_API && Roster.role!=="ctl";
+function renderGate(){
+  const g = gated(), on = ROLE==="kiosk" && g;
+  $("kGate").classList.toggle("hidden", !on); $("v-kiosk").classList.toggle("hidden", ROLE!=="kiosk" || g); $("rosterBar").classList.toggle("hidden", on);
+  if ($("clearBtn")) $("clearBtn").classList.toggle("hidden", g);
+  return on;
+}
+$("kGate").addEventListener("submit", async e=>{
+  e.preventDefault(); $("gateBtn").disabled = true; $("gateErr").textContent = "";
+  let err; try{ err = await Roster.load($("gateCode").value.trim()); }catch(x){ err = "net"; }
+  $("gateBtn").disabled = false; $("gateCode").value = "";
+  if (!err && gated()) err = "sup";
+  $("gateErr").textContent = err ? ({ code:"الرمز غير صحيح", sup:"هذا رمز المراقبين، والصفحة لأعضاء الكنترول فقط", locked:"محاولات كثيرة — حاول بعد 10 دقائق", net:"تعذّر الاتصال — تأكد من الإنترنت" }[err] || "تعذّر التحقق من الرمز — حاول مرة أخرى") : "";
+  renderAll();
+});
+function renderAll(){ renderHead(); renderRoster(); if (renderGate()) return; if (ROLE==="admin") renderAdmin(); else if (ROLE==="sup") renderSup(); else renderKiosk(); }
 
 document.addEventListener("click", e=>{
   const t = e.target.closest("button,tr.row"); if (!t || dlg.contains(t)) return;
@@ -1621,7 +1651,7 @@ const Sync = {
   }
 };
 
-$("clearBtn").onclick = async ()=>{ if (begun()) return;
+$("clearBtn").onclick = async ()=>{ if (begun() || gated()) return;
   if ((prompt("سيُمسح كل ما سُجل من جميع الأجهزة، ومنه توزيع الملاحظين (تبقى توقيعات أعضاء الكنترول). للتأكيد اكتب: مسح")||"").trim()!=="مسح") return;
   const keep = Object.fromEntries(Object.entries(S.sigs||{}).filter(([k])=>k.startsWith("ctl-")));
   if (RELAY){ if (!await Sync.reset("blank", 0)) return;
