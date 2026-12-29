@@ -467,6 +467,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
       <h2>مواد اليوم</h2><span class="sp"></span>
       <label>عضو الكنترول على الجهاز <select id="ctrlWho"></select></label>
     </div>
+    <div id="kTrial"></div>
     <div id="kSig"></div>
     <div id="kLate"></div>
     <div id="kAbs"></div>
@@ -637,11 +638,13 @@ const exBy = id => EXAMS.find(e=>e.id===id);
 /* ============ الحالة ============ */
 // رابط سكربت المزامنة (Apps Script). إذا كان فارغًا تبقى البيانات في هذا المتصفح فقط
 const RELAY = "https://script.google.com/macros/s/AKfycbw0wjlqefbNk8WZR1W80BXhmyJfG6KA3X-iiJ6r30pnUMv4HP3Q0JewCybCUSLIJPdw/exec";
+const VER = "2026-12-29.1"; // يُغيَّر مع كل نشر، فتُحدِّث الأجهزة المفتوحة نفسها
 const KEY = "waed-control-demo-v6";
 let S;
 // يوم الاختبار من تاريخ الجهاز: آخر يوم اختبار بدأ، وقبل البداية أول يوم. DAY اليوم المعروض على هذا الجهاز وحده
 const today = () => { const d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; return Math.max(0, DAYS.filter(x=>x.iso<=k).length-1); };
-const begun = () => Date.now() >= Date.parse(DAYS[0].iso+"T00:00:00+03:00");
+const begun = () => Date.now() >= Date.parse(DAYS[0].iso+"T06:00:00+03:00"); // بعد السادسة صباح أول يوم يختفي زر المسح
+const trialData = () => !begun() && (Object.values(S.ex).some(e=>e.env || e.late || Object.keys(e.reps||{}).length || Object.keys(e.dist||{}).length || Object.keys(e.recv||{}).length) || Object.keys(S.needs||{}).length>0 || Object.keys(S.daily||{}).length>0);
 let DAY = today(), DAY_AT = DAY;
 // تُنشأ كل المواد من البداية، حتى لا يمسح بلاغ مراقب بلاغ زميله إذا أُرسلا في اللحظة نفسها
 function blank(){ return { day:0, ex:Object.fromEntries([["_proc",{}], ...EXAMS.map(e=>[e.id, { dist:{}, recv:{}, abs:{}, reps:{} }])]), log:[], sigs:{}, needs:{}, daily:{} }; }
@@ -673,7 +676,7 @@ function sigPad(canvas){
     isEmpty: ()=>empty,
     onchange(fn){ onChange = fn; },
     data(){ // يُحفظ التوقيع خطوطًا (SVG) لأن سكربت المزامنة يرفض ما زاد على 49 ألف حرف
-      const step = Math.ceil(strokes.reduce((a,k)=>a+k.length,0)/1500) || 1, H = Math.round(W*canvas.height/canvas.width);
+      const step = Math.ceil(strokes.reduce((a,k)=>a+k.length,0)/600) || 1, H = Math.round(W*canvas.height/canvas.width);
       const d = strokes.map(k=>"M" + (k.length===1 ? [k[0],k[0]] : k.filter((_,i)=>i%step===0 || i===k.length-1)).map(p=>p.join(" ")).join("L")).join("");
       return "data:image/svg+xml;base64," + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="#0E1A3A" stroke-width="${Math.round(2.6*dpr*W/canvas.width*10)/10}" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
     }
@@ -1143,9 +1146,10 @@ function renderAbs(){
 function renderKiosk(){
   renderKNeeds();
   document.querySelectorAll("[data-ktab]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ktab===KTAB));
-  ["kTop","kSig","kLate","kAbs","exPills","flow"].forEach(id=>$(id).classList.toggle("hidden", KTAB!=="exams")); $("procView").classList.toggle("hidden", KTAB!=="procs"); $("absView").classList.toggle("hidden", KTAB!=="absent");
+  ["kTop","kTrial","kSig","kLate","kAbs","exPills","flow"].forEach(id=>$(id).classList.toggle("hidden", KTAB!=="exams")); $("procView").classList.toggle("hidden", KTAB!=="procs"); $("absView").classList.toggle("hidden", KTAB!=="absent");
   if (KTAB==="absent") return renderAbs();
   if (KTAB==="procs") return renderProcs();
+  $("kTrial").innerHTML = trialData() ? `<div class="al warn" style="margin:0 0 14px"><span class="ic">!</span><div><b>فيه بيانات تجربة مسجّلة</b>امسحها من «بدء من الصفر» أعلى الصفحة قبل الساعة 6 صباح الأربعاء، ثم وزّع الملاحظين.</div></div>` : "";
   renderKSig(); renderLate(); renderKAbs();
   const todays = EXAMS.filter(e=>e.day===DAY);
   if (!todays.find(e=>e.id===CUR_EX)) CUR_EX = todays[0] ? todays[0].id : null;
@@ -1487,7 +1491,7 @@ $("kGate").addEventListener("submit", async e=>{
   $("gateErr").textContent = err ? ({ code:"الرمز غير صحيح", sup:"هذا رمز المراقبين، والصفحة لأعضاء الكنترول فقط", locked:"محاولات كثيرة — حاول بعد 10 دقائق", net:"تعذّر الاتصال — تأكد من الإنترنت" }[err] || "تعذّر التحقق من الرمز — حاول مرة أخرى") : "";
   renderAll();
 });
-function renderAll(){ renderHead(); renderRoster(); if (renderGate()) return; if (ROLE==="admin") renderAdmin(); else if (ROLE==="sup") renderSup(); else renderKiosk(); }
+function renderAll(){ renderHead(); renderRoster(); if (renderGate()) return; if (ROLE==="admin") renderAdmin(); else if (ROLE==="sup") renderSup(); else { renderKiosk(); askWho(); } }
 
 document.addEventListener("click", e=>{
   const t = e.target.closest("button,tr.row"); if (!t || dlg.contains(t)) return;
@@ -1554,9 +1558,19 @@ $("abGrade").innerHTML += GRADES.map((g,i)=>`<option value="${i}">${g} الثا�
 $("abDay").onchange = $("abGrade").onchange = $("abQ").oninput = ()=>renderAbs();
 $("dayPick").onchange = e=>{ DAY = +e.target.value; renderAll(); };
 $("ctrlWho").innerHTML = CONTROL.map(n=>`<option>${esc(n)}</option>`).join("");
+// يبقى اسم العضو على جهازه بعد تحديث الصفحة، حتى لا يُسجَّل العمل باسم غيره
+let WHO = ""; try{ WHO = localStorage.getItem(KEY+"-who")||""; }catch(e){}
+if (CONTROL.includes(WHO)) $("ctrlWho").value = WHO; else WHO = "";
+const setWho = n => { WHO = n; $("ctrlWho").value = n; try{ localStorage.setItem(KEY+"-who", n); }catch(e){} };
+$("ctrlWho").onchange = e=>setWho(e.target.value);
+function askWho(){
+  if (WHO || dlg.open) return;
+  showDlg(`<div class="dh"><h3>من يستخدم هذا الجهاز؟</h3><p>تُسجَّل الخطوات باسمه، ويمكن تغييره في أي وقت من أعلى «مواد اليوم».</p></div><div class="db"><div class="who-btns">${CONTROL.map((n,i)=>`<button type="button" data-w="${i}">${esc(n)}</button>`).join("")}</div></div>`);
+  document.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{ setWho(CONTROL[+b.dataset.w]); closeDlg(); });
+}
 
 /* ============ المزامنة بين الأجهزة (سكربت قوقل) ============
-   كل جهاز يرسل ما تغيّر فقط (مسار + قيمة)، ويسحب تغييرات الأجهزة الأخرى كل 3 ثوانٍ.
+   كل جهاز يرسل ما تغيّر فقط (مسار + قيمة)، ويسحب تغييرات الأجهزة الأخرى كل 5 ثوانٍ للكنترول و10 لغيره.
    «بدء من الصفر» و«بيانات تجريبية» تبدأ جيلًا جديدًا يعيد كل الأجهزة إلى البداية نفسها. */
 // نغمة التنبيه (يسمح بها المتصفح بعد أول لمسة للشاشة)، وإبقاء شاشة الكنترول مضاءة
 let AC = null, WL = null;
@@ -1593,15 +1607,19 @@ const Sync = {
   build(base){ this.mute = true; if (base.kind==="blank"){ S = blank(); S.day = base.day; } else { seed(); S.day = base.day; } this.mute = false; },
   status(ok){ if (this.ok===ok) return; this.ok = ok;
     $("syncSt").innerHTML = `<i class="sync-dot ${ok?"on":"off"}"></i>${ok?"متصل — البيانات مشتركة بين كل الأجهزة":"غير متصل — يُعاد المحاولة تلقائيًا"}`; },
-  cache(){ try{ localStorage.setItem(KEY+"-r", JSON.stringify({ gen:this.gen, n:this.n, base:this.base, S, q:[...this.fly, ...this.q] })); }catch(e){} },
-  restore(){ try{ const o = JSON.parse(localStorage.getItem(KEY+"-r")||"null"); if (o && o.S && o.gen){ Object.assign(this, { gen:o.gen, n:o.n, base:o.base, q:o.q||[] }); S = o.S; return true; } }catch(e){} return false; },
+  cache(){ try{ localStorage.setItem(KEY+"-r", JSON.stringify({ gen:this.gen, n:this.n, base:this.base, S, q:[...this.fly, ...this.q] })); }
+    catch(e){ try{ localStorage.setItem(KEY+"-r", JSON.stringify({ gen:this.gen, base:this.base, q:[...this.fly, ...this.q] })); }catch(x){} } }, // امتلأت ذاكرة المتصفح: يُحفظ غير المرسل فقط والباقي من السيرفر
+  restore(){ try{ const o = JSON.parse(localStorage.getItem(KEY+"-r")||"null"); if (o && o.S && o.gen){ Object.assign(this, { gen:o.gen, n:o.n, base:o.base, q:o.q||[] }); S = o.S; return true; }
+    if (o && o.gen && o.base){ Object.assign(this, { gen:o.gen, n:0, base:o.base, q:o.q||[] }); this.build(o.base); return true; } }catch(e){} return false; },
   save(){
     if (this.mute) return;
     if (!this.gen){ alert("لا يوجد اتصال — لم تُحفظ العملية. أعد المحاولة بعد ظهور «متصل» أعلى الصفحة."); return; }
     const out = []; this.diff(this.snap, S, [], out); this.snap = this.clone(S); this.q.push(...out); this.cache();
     if (out.length) this.flush();
   },
-  async post(body){ const r = await fetch(RELAY, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(body) }); return r.json(); },
+  // مهلة لكل طلب، حتى لا يعلق الجهاز إذا ضعف النت
+  async net(url, o, ms){ const a = new AbortController(), t = setTimeout(()=>a.abort(), ms); try{ return await (await fetch(url, { ...o, signal:a.signal })).json(); } finally{ clearTimeout(t); } },
+  async post(body){ return this.net(RELAY, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(body) }, 45000); },
   async flush(){
     if (this.busy || !this.q.length) return; this.busy = true;
     const batch = this.fly = this.q.splice(0, 200); // السكربت يقبل 300 تغيير كحد أعلى
@@ -1622,7 +1640,7 @@ const Sync = {
     if (this.pulling) return; this.pulling = true;
     const g0 = this.gen;
     try{
-      const r = await fetch(`${RELAY}?gen=${encodeURIComponent(this.gen||"")}&since=${this.n}`).then(x=>x.json());
+      const r = await this.net(`${RELAY}?gen=${encodeURIComponent(this.gen||"")}&since=${this.n}`, {}, this.n ? 20000 : 45000);
       this.status(true);
       if (!r.ok) throw 0;
       if (this.gen!==g0){ this.pulling = false; return this.pull(); } // تغيّرت الحالة أثناء الطلب
@@ -1674,7 +1692,8 @@ window.addEventListener("storage", e=>{
 });
 
 const Q = new URLSearchParams(location.search);
-if (begun()) $("clearBtn").remove(); // لا مسح بعد بداية الاختبارات
+const dropClear = ()=>{ if (begun() && $("clearBtn")){ $("clearBtn").remove(); return true; } };
+dropClear(); setInterval(()=>{ if (dropClear() && !dlg.open) renderAll(); }, 30000);
 const START = false; // رابط المسح القديم ?start موقوف
 if (START) history.replaceState(null, "", location.pathname + "?kiosk");
 if (RELAY){
@@ -1684,12 +1703,25 @@ if (RELAY){
 if (!S.daily) S.daily = {};
   Sync.snap = Sync.clone(S);
   Sync.pull().then(()=>Sync.flush());
-  setInterval(()=>{ if (!document.hidden) Sync.pull(); }, 3000);
+  // حصة قوقل اليومية محدودة، فلا تُسأل بأسرع من الحاجة
+  let tick = 0; setInterval(()=>{ tick++; if (!document.hidden && (ROLE==="kiosk" || tick%2===0)) Sync.pull(); }, 5000);
   document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) Sync.pull(); });
 } else if (START){ S = blank(); S.day = 0; save(); }
 else { S = load(); if (!S) seed(); }
 if (!S.needs) S.needs = {};
 if (!S.daily) S.daily = {};
+// تحديث تلقائي للأجهزة المفتوحة عند نشر نسخة جديدة، ولا يقطع عملًا جاريًا
+async function newer(){
+  if (document.hidden || !navigator.onLine) return;
+  try{
+    const m = (await (await fetch(location.pathname+"?v="+Date.now(), { cache:"no-store" })).text()).match(/const VER = "([^"]+)"/), a = document.activeElement;
+    if (!m || m[1]===VER || sessionStorage.getItem("upd")===m[1]) return;
+    if (dlg.open || Sync.busy || Sync.q.length || LATE_D || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
+    sessionStorage.setItem("upd", m[1]);
+    const u = new URL(location.href); if (ROLE==="kiosk") u.searchParams.set("kiosk",""); else if (ROLE==="admin") u.searchParams.delete("kiosk"); u.searchParams.set("v", m[1]); location.replace(u);
+  }catch(e){}
+}
+setInterval(newer, 300000); document.addEventListener("visibilitychange", newer);
 $("dayPick").value = DAY;
 if (Q.has("sup") && supById(Q.get("sup"))){
   SUP = supById(Q.get("sup")); ROLE = "sup"; document.body.classList.add("supmode");
