@@ -230,6 +230,10 @@ table.track{width:100%;border-collapse:collapse;font-size:.85rem;min-width:1150p
 .qty{display:flex;align-items:center;gap:10px}
 .qty button{width:52px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-size:1.5rem;font-weight:700}
 .qty input{width:92px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:inherit;text-align:center;font-size:1.3rem;font-weight:700}
+.ksig{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.ksig>div{display:grid;justify-items:center;align-content:space-between;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center;font-size:.92rem}
+.ksig img{height:56px;max-width:100%;background:#fff;border-radius:8px}
+.ksig .big{min-height:0;padding:8px 20px;font-size:.92rem}
 .lateb{border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;margin:0 0 14px}
 .lateb .h{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
 .lateb .h .muted{font-size:.85rem}
@@ -449,6 +453,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
       <h2>مواد اليوم</h2><span class="sp"></span>
       <label>عضو الكنترول على الجهاز <select id="ctrlWho"></select></label>
     </div>
+    <div id="kSig"></div>
     <div id="kLate"></div>
     <div id="kAbs"></div>
     <div class="pills" id="exPills"></div>
@@ -609,6 +614,8 @@ const procTxt = (c,d,p) => procOf(c,d,p) || "لم يُحدَّد";
 const sigSrc = v => !v ? "" : v.startsWith("fake:") ? (FS[v] || (FS[v] = fakeSig(+v.slice(5)))) : v.startsWith("sig:") ? ((S.sigs||{})[v.slice(4)] || "") : v;
 // التوقيع يُحفظ مرة واحدة ويُشار إليه بمفتاح
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+// توقيع عضو الكنترول: يوقّع مرة واحدة ثم ينزل في المحاضر التي فيها خانة توقيعه
+const ctlKey = name => "ctl-" + CONTROL.indexOf(name), ctlSig = name => (S.sigs||{})[ctlKey(name)] ? "sig:" + ctlKey(name) : "";
 function putSig(data){ const k = rid(); (S.sigs || (S.sigs = {}))[k] = data; return "sig:" + k; }
 const exBy = id => EXAMS.find(e=>e.id===id);
 
@@ -953,6 +960,7 @@ const pFootHtml = () => `<div class="foot"><div><em>رئيس اللجنة</em><s
 const pCover = (title, sub) => `<section class="page cover">${pHead(title)}<div style="margin:auto 0"><h1>${title}</h1>${sub.map(x=>`<p>${x}</p>`).join("")}</div>${pFootHtml()}</section>`;
 const sigImg = v => v ? `<img src="${sigSrc(v)}" alt="">` : "";
 
+const opened = d => EXAMS.some(e=>e.day===d && (S.ex[e.id]||{}).env); // لا يُوضع التوقيع على محضر يوم لم يُفتح فيه مظروف
 function formMinutes(days){
   const ds = days.filter(d=>EXAMS.some(e=>e.day===d));
   const pages = [pCover("محضر فتح المظاريف", ["أسئلة الفصل الدراسي الأول «الدور الأول»", "للعام الدراسي ١٤٤٨هـ"])];
@@ -963,14 +971,14 @@ function formMinutes(days){
       <p class="intro">إنه في يوم: <b>${DAYS[d].name}</b> الموافق <b>${DAYS[d].date}هـ</b> فُتحت مظاريف أسئلة المواد التالية:</p>
       <table><thead><tr><th style="width:12%">الصف</th><th style="width:18%">المادة</th><th>المعلم</th><th style="width:12%">الوقت</th><th style="width:22%">التوقيع</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="intro">لاختبار الفصل الدراسي الأول <b>«الدور الأول»</b> للعام الدراسي ١٤٤٨هـ.</p>
-      <div class="members"><h3>أعضاء لجنة النظام والمراقبة</h3><div>${CONTROL.map(n=>`<span>${esc(n)} — التوقيع: ..................</span>`).join("")}</div></div>
+      <div class="members"><h3>أعضاء لجنة النظام والمراقبة</h3><div>${CONTROL.map(n=>`<span>${esc(n)} — التوقيع: ${ctlSig(n) && opened(d) ? `<img src="${sigSrc(ctlSig(n))}" alt="" style="height:13mm;vertical-align:middle">` : ".................."}</span>`).join("")}</div></div>
       ${pFootHtml()}</section>`);
   });
   printDoc("محضر فتح المظاريف", "landscape", pages);
 }
 function formDelivery(){
   const rows = EXAMS.slice().sort(exOrder).map(ex=>{ const st = (S.ex[ex.id]||{}).essayStart;
-    return `<tr><td>${esc(ex.name)}</td><td>${esc(st?st.who:ex.t.join(" – "))}</td><td>${st?dShort(st):"&nbsp;&nbsp;/&nbsp;&nbsp;/١٤٤٨هـ"}</td><td>${st?nf(st.papers):""}</td><td>${st?nf(st.absent):""}</td><td>${sigImg(st&&st.sig)}</td><td>${st&&st.by?esc(st.by):""}</td><td></td></tr>`; }).join("");
+    return `<tr><td>${esc(ex.name)}</td><td>${esc(st?st.who:ex.t.join(" – "))}</td><td>${st?dShort(st):"&nbsp;&nbsp;/&nbsp;&nbsp;/١٤٤٨هـ"}</td><td>${st?nf(st.papers):""}</td><td>${st?nf(st.absent):""}</td><td>${sigImg(st&&st.sig)}</td><td>${st&&st.by?esc(st.by):""}</td><td>${st&&st.by?sigImg(ctlSig(st.by)):""}</td></tr>`; }).join("");
   printDoc("سجل تسليم المادة للتصحيح", "landscape", [
     pCover("سجل تسليم المادة للتصحيح", [TERM]),
     `<section class="page">${pHead("سجل تسليم المادة للتصحيح")}
@@ -1076,6 +1084,25 @@ function renderProcs(){
     ${ps.length>1?`<div class="pills">${ps.map(p=>`<button data-pp="${p}" aria-pressed="${p===PROC_P}">${perName(p)}<small>${todays.filter(e=>e.p===p).map(e=>esc(e.name)).join("، ")}</small></button>`).join("")}</div>`:""}
     ${SUPS.map(sp=>`<div class="supgrp"><h4>المراقب ${esc(sp.name)} · ${supRange(sp)}</h4><div class="pgrid">${sp.comms.map(c=>`<label class="pc ${m[c.n]?"set":""}"><span class="n">اللجنة ${c.n}</span><select data-pc="${c.n}" aria-label="ملاحظ اللجنة ${c.n}">${opts(m[c.n]||"")}</select></label>`).join("")}</div></div>`).join("")}`;
 }
+function renderKSig(){
+  const n = CONTROL.filter(ctlSig).length, all = n===CONTROL.length;
+  $("kSig").innerHTML = `<details class="kabs" ${all?"":"open"}><summary>توقيعات أعضاء الكنترول: <b class="num">${n}</b> من <b class="num">${CONTROL.length}</b>${all?" — محفوظة":""}</summary><p class="muted" style="margin:6px 0 10px;font-size:.85rem">يوقّع كل عضو مرة واحدة، وينزل توقيعه تلقائيًا في محضر فتح المظاريف وسجل تسليم المادة للتصحيح.</p>
+    <div class="ksig">${CONTROL.map((m,i)=>`<div><b>${esc(m)}</b>${ctlSig(m)?`<img src="${sigSrc(ctlSig(m))}" alt="توقيع ${esc(m)}">`:`<span class="muted">لم يوقّع بعد</span>`}<button class="big ${ctlSig(m)?"ghost":""}" data-csig="${i}">${ctlSig(m)?"إعادة التوقيع":"توقيع"}</button></div>`).join("")}</div></details>`;
+}
+function openCtlSig(i){
+  const m = CONTROL[i];
+  showDlg(`<div class="dh"><h3>توقيع ${esc(m)}</h3><p>يُحفظ مرة واحدة، ويوضع في المحاضر التي تحتاج توقيعه.</p></div>
+    <div class="db"><div class="sigbox"><canvas id="sigC"></canvas><span class="line"></span><span class="hint" id="hC">وقّع هنا بإصبعك</span></div></div>
+    <div class="df"><button class="big ghost" id="cClr" style="min-height:0;padding:9px 16px">مسح التوقيع</button><span class="sp"></span><button class="big ghost" data-close style="min-height:0;padding:9px 16px">إلغاء</button><button class="big okb" id="cOk" disabled style="min-height:0;padding:9px 18px">حفظ التوقيع</button></div>`);
+  const pad = sigPad($("sigC"));
+  pad.onchange(()=>{ $("cOk").disabled = pad.isEmpty(); $("hC").style.display = pad.isEmpty() ? "" : "none"; });
+  $("cClr").onclick = ()=>pad.clear();
+  $("cOk").onclick = ()=>{
+    if (RELAY && !Sync.gen){ toast("لا يوجد اتصال — لم يُحفظ التوقيع"); return; }
+    (S.sigs || (S.sigs = {}))[ctlKey(m)] = pad.data(); addLog({ day:today(), time:clock(), who:m }, "حفظ توقيعه في الكنترول");
+    save(); closeDlg(); renderAll(); sent("حُفظ التوقيع");
+  };
+}
 // بلاغات الغياب تظهر فور وصولها، ولا تنتظر خطوات المظروف
 function renderKAbs(){
   const exs = EXAMS.filter(e=>e.day===DAY), l = [];
@@ -1101,10 +1128,10 @@ function renderAbs(){
 function renderKiosk(){
   renderKNeeds();
   document.querySelectorAll("[data-ktab]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ktab===KTAB));
-  ["kTop","kLate","kAbs","exPills","flow"].forEach(id=>$(id).classList.toggle("hidden", KTAB!=="exams")); $("procView").classList.toggle("hidden", KTAB!=="procs"); $("absView").classList.toggle("hidden", KTAB!=="absent");
+  ["kTop","kSig","kLate","kAbs","exPills","flow"].forEach(id=>$(id).classList.toggle("hidden", KTAB!=="exams")); $("procView").classList.toggle("hidden", KTAB!=="procs"); $("absView").classList.toggle("hidden", KTAB!=="absent");
   if (KTAB==="absent") return renderAbs();
   if (KTAB==="procs") return renderProcs();
-  renderLate(); renderKAbs();
+  renderKSig(); renderLate(); renderKAbs();
   const todays = EXAMS.filter(e=>e.day===DAY);
   if (!todays.find(e=>e.id===CUR_EX)) CUR_EX = todays[0] ? todays[0].id : null;
   $("exPills").innerHTML = todays.map(e=>{ const I = info(e); return `<button aria-pressed="${e.id===CUR_EX}" data-pick="${e.id}">${esc(e.name)}<small>${I.done.closed?"أُغلقت":I.cur?stageLabel(I.cur):""}</small></button>`; }).join("");
@@ -1452,6 +1479,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.rmabs){ const s = exS(CUR_EX); delete s.abs[t.dataset.rmabs]; save(); renderAll(); }
   else if (t.id==="needBtn") openNeed();
   else if (t.id==="dailyBtn") openDaily();
+  else if (t.dataset.csig) openCtlSig(+t.dataset.csig);
   else if (t.id==="abReps") formReps(repList($("abDay").value, $("abGrade").value));
   else if (t.dataset.rep){ const [p,c] = t.dataset.rep.split("-").map(Number); formReps(repList(DAY).filter(x=>x.p===p && x.c===c)); }
   else if (t.id==="abPrint") formAbsence($("abDay").value, $("abGrade").value);
@@ -1594,9 +1622,13 @@ const Sync = {
 };
 
 $("clearBtn").onclick = async ()=>{ if (begun()) return;
-  if ((prompt("سيُمسح كل ما سُجل من جميع الأجهزة، ومنه توزيع الملاحظين. للتأكيد اكتب: مسح")||"").trim()!=="مسح") return;
-  if (RELAY){ if (await Sync.reset("blank", 0)) toast(`بدأت من الصفر — يوم ${DAYS[0].name} — على كل الأجهزة`); return; }
-  S = blank(); save(); renderAll(); toast(`بدأت من الصفر — يوم ${DAYS[0].name}`); };
+  if ((prompt("سيُمسح كل ما سُجل من جميع الأجهزة، ومنه توزيع الملاحظين (تبقى توقيعات أعضاء الكنترول). للتأكيد اكتب: مسح")||"").trim()!=="مسح") return;
+  const keep = Object.fromEntries(Object.entries(S.sigs||{}).filter(([k])=>k.startsWith("ctl-")));
+  if (RELAY){ if (!await Sync.reset("blank", 0)) return;
+    for (let i=0;i<40 && !Sync.gen;i++) await new Promise(ok=>setTimeout(ok,250));
+    if (Sync.gen && Object.keys(keep).length){ Object.assign(S.sigs, keep); save(); renderAll(); }
+    toast(`بدأت من الصفر — يوم ${DAYS[0].name} — على كل الأجهزة`); return; }
+  S = blank(); Object.assign(S.sigs, keep); save(); renderAll(); toast(`بدأت من الصفر — يوم ${DAYS[0].name}`); };
 dlg.addEventListener("close", ()=>{ if (ROLE!=="admin") renderAll(); });
 
 const BASE = location.href.split(/[?#]/)[0];
