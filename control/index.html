@@ -410,6 +410,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
         <div class="fm"><b>محضر فتح المظاريف</b><span>صفحة لكل يوم: المواد والمعلم والوقت والتوقيع</span><button class="big ghost" data-form="minutes">طباعة</button></div>
         <div class="fm"><b>تقرير متابعة اللجان</b><span>صفحة واحدة عن جميع اللجان لليوم المختار: الحضور والغياب والتأخر والغش والملاحظات</span><button class="big ghost" data-form="daily">طباعة</button></div>
         <div class="fm"><b>سجل تسليم المادة للتصحيح</b><span>المعلم وتاريخ التسليم والأوراق والغياب والتوقيع</span><button class="big ghost" data-form="delivery">طباعة</button></div>
+        <div class="fm"><b>محاضر غياب اللجان</b><span>محضر كل لجنة لليوم المختار بتوقيع المراقب والملاحظ</span><button class="big ghost" data-form="reps">طباعة</button></div>
         <div class="fm"><b>كشف الغياب اليومي</b><span>صفحة لكل صف: الغائبون في كل مادة</span><button class="big ghost" data-form="absence">طباعة</button></div>
         <div class="fm"><b>كشف متابعة تصحيح ورصد</b><span>المقالي والآلي والتدقيق والإغلاق لكل مادة</span><button class="big ghost" data-form="follow">طباعة</button></div>
         <div class="fm"><b>متابعة ملف الإشراف</b><span>إرسال التحليل للإشراف لكل مادة</span><button class="big ghost" data-form="supervision">طباعة</button></div>
@@ -438,6 +439,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
         <label>الصف <select id="abGrade"><option value="">كل الصفوف</option></select></label>
         <label class="q">بحث <input id="abQ" type="search" autocomplete="off" placeholder="الاسم أو رقم الجلوس أو الهوية"></label>
         <button class="big ghost" id="abPrint" style="min-height:0;padding:9px 16px;font-size:.9rem">طباعة الكشف</button>
+        <button class="big ghost" id="abReps" style="min-height:0;padding:9px 16px;font-size:.9rem">المحاضر الموقّعة</button>
       </div>
       <p class="muted" id="abSum" style="margin:0 0 8px"></p>
       <div class="panel tscroll" id="abList"></div>
@@ -996,6 +998,34 @@ function formAbsence(day="", grade=""){ // بدون تحديد: كل الأيا�
   });
   printDoc(`كشف الغياب اليومي${day==="" ? "" : ` - ${DAYS[+day].name} ${DAYS[+day].date.replace(/\//g,"-")}`}`, "landscape", pages);
 }
+// محضر غياب اللجنة كما وقّعه المراقب والملاحظ: لجنتان في الصفحة، ومن غيابها كثير فلها صفحة
+function repList(day="", grade=""){
+  const l = [];
+  EXAMS.filter(e=>(day==="" || e.day===+day) && (grade==="" || e.g===+grade)).sort(exOrder).forEach(e=>Object.entries((S.ex[e.id]||{}).reps||{}).forEach(([c,r])=>{
+    if (!l.some(x=>x.d===e.day && x.p===e.p && x.c===+c)) l.push({ d:e.day, p:e.p, c:+c, r }); }));
+  return l.sort((a,b)=>a.d-b.d || a.p-b.p || a.c-b.c);
+}
+function formReps(list){
+  if (!list.length){ toast("لم يصل أي بلاغ غياب بعد"); return; }
+  if (!Roster.role) toast("اكتب الرمز أعلى الصفحة لتظهر الأسماء في المحضر");
+  const css = `<style>.rp{min-height:131mm;display:flex;flex-direction:column}.rp+.rp{border-top:1.5px dashed #888;padding-top:4mm;margin-top:3mm}.rp .top{display:flex;justify-content:space-between;align-items:center}.rp .top img{height:11mm}.rp h1{font-size:16px;margin:0}
+    .rp .inf{font-size:12.5px;margin:3mm 0 2mm;display:flex;justify-content:space-between}.rp table{margin-bottom:2mm}.rp td{height:7mm;font-size:12px}.rp.big td{height:5mm;font-size:11px}.rp .no{font-size:14px;font-weight:700;text-align:center;margin:5mm 0}.rp .ad{font-size:11px;color:#5F6A85;margin:0 0 2mm}
+    .rp .sg2{margin-top:auto;display:flex;justify-content:space-around;font-size:12.5px;text-align:center;padding-bottom:2mm}.rp .sg2 img{height:15mm;max-width:60mm;object-fit:contain;display:block;margin:1mm auto}.rp .sg2 i{display:block;height:17mm}</style>`;
+  const one = x=>{
+    const c = COMMS.find(k=>k.n===x.c), exs = EXAMS.filter(e=>e.day===x.d && e.p===x.p).sort(exOrder), ab = [], late = [];
+    exs.forEach(e=>Object.entries((S.ex[e.id]||{}).abs||{}).forEach(([seat,a])=>{ if (a.c===x.c) (a.src==="sup" ? ab : late).push({ seat:+seat, e }); }));
+    ab.sort((a,b)=>a.seat-b.seat);
+    const sg = (t,n,v)=>`<div>${t}: <b>${esc(n || "........................")}</b>${v && sigSrc(v) ? sigImg(v) : "<i></i>"}</div>`;
+    return { n:ab.length, h:`<div class="rp ${ab.length>14?"big":""}"><div class="top"><img src="${ASSET}logo.png" alt=""><h1>محضر غياب — اللجنة ${x.c}</h1><b style="font-size:13px">${perName(x.p)}</b></div>
+      <div class="inf"><span>اليوم: <b>${DAYS[x.d].name} ${DAYS[x.d].date}هـ</b></span><span>وقت الإرسال: <b>${x.r.time}</b></span><span>عدد الغائبين: <b>${ab.length}</b></span></div>
+      ${ab.length ? `<table><thead><tr><th style="width:5%">م</th><th>اسم الطالب الغائب</th><th style="width:17%">رقم الهوية</th><th style="width:11%">رقم الجلوس</th><th style="width:10%">الصف</th><th style="width:21%">المادة</th></tr></thead><tbody>${ab.map((a,i)=>`<tr><td>${i+1}</td><td class="start">${esc(SEAT[a.seat].name)}</td><td>${esc(Roster.id(a.seat))}</td><td>${a.seat}</td><td>${GRADES[a.e.g]}</td><td>${esc(a.e.name)}</td></tr>`).join("")}</tbody></table>` : `<p class="no">لا يوجد غياب في اللجنة</p>`}
+      ${late.length ? `<p class="ad">أضافه الكنترول بعد توقيع المحضر: ${late.map(a=>`${a.seat} ${esc(SEAT[a.seat].name)}`).join("، ")}</p>` : ""}
+      <div class="sg2">${sg("المراقب", x.r.who, x.r.supSig)}${sg("الملاحظ", x.r.proc, x.r.procSig)}</div></div>` }; };
+  const pages = []; let half = null;
+  list.map(one).forEach(o=>{ if (o.n>7) pages.push([o.h]); else if (half){ half.push(o.h); half = null; } else pages.push(half = [o.h]); });
+  const d = [...new Set(list.map(x=>x.d))];
+  printDoc(`محاضر غياب اللجان${list.length===1 ? ` - اللجنة ${list[0].c}` : ""}${d.length===1 ? ` - ${DAYS[d[0]].name} ${DAYS[d[0]].date.replace(/\//g,"-")}` : ""}`, "portrait", pages.map(p=>`<section class="page">${css}${p.join("")}</section>`));
+}
 function gradeTables(cols, cell){
   return GRADES.map((g,gi)=>{
     const exs = EXAMS.filter(e=>e.g===gi).sort(exOrder);
@@ -1018,6 +1048,7 @@ function printForm(k){
   else if (k==="daily") formDaily(DAY);
   else if (k==="delivery") formDelivery();
   else if (k==="absence") formAbsence();
+  else if (k==="reps") formReps(repList(DAY));
   else if (k==="follow") formFollow();
   else if (k==="supervision") formSupervision();
 }
@@ -1052,7 +1083,7 @@ function renderKAbs(){
     Object.entries(sx(e).abs).forEach(([seat,a])=>{ if (a.c===+c) x.seats.push([seat, e]); }); }));
   l.sort((a,b)=>b.time.localeCompare(a.time) || a.c-b.c);
   const n = l.reduce((a,x)=>a+x.seats.length,0);
-  $("kAbs").innerHTML = l.length ? `<details class="kabs" ${KABS?"open":""}><summary>بلاغات الغياب الواصلة: <b class="num">${l.length}</b> · الغائبون: <b class="num">${n}</b></summary><div class="sumlist">${l.map(x=>`<div><b>اللجنة ${x.c}</b> <span class="muted">${exs.some(e=>e.p===2)?perName(x.p)+" · ":""}${esc(x.who)} <span class="num">${x.time}</span></span><br>${x.seats.length ? x.seats.map(([k,e])=>`<span class="num">${k}</span> ${esc(SEAT[k].name)} (${GRADES[e.g]})`).join("، ") : "لا غياب"}</div>`).join("")}</div></details>` : "";
+  $("kAbs").innerHTML = l.length ? `<details class="kabs" ${KABS?"open":""}><summary>بلاغات الغياب الواصلة: <b class="num">${l.length}</b> · الغائبون: <b class="num">${n}</b></summary><div class="sumlist">${l.map(x=>`<div><b>اللجنة ${x.c}</b> <span class="muted">${exs.some(e=>e.p===2)?perName(x.p)+" · ":""}${esc(x.who)} <span class="num">${x.time}</span></span> <button class="lnk" data-rep="${x.k}" style="color:var(--c)">طباعة المحضر الموقّع</button><br>${x.seats.length ? x.seats.map(([k,e])=>`<span class="num">${k}</span> ${esc(SEAT[k].name)} (${GRADES[e.g]})`).join("، ") : "لا غياب"}</div>`).join("")}</div></details>` : "";
   const d = $("kAbs").firstElementChild; if (d) d.ontoggle = ()=>{ KABS = d.open; };
 }
 let KABS = true;
@@ -1421,6 +1452,8 @@ document.addEventListener("click", e=>{
   else if (t.dataset.rmabs){ const s = exS(CUR_EX); delete s.abs[t.dataset.rmabs]; save(); renderAll(); }
   else if (t.id==="needBtn") openNeed();
   else if (t.id==="dailyBtn") openDaily();
+  else if (t.id==="abReps") formReps(repList($("abDay").value, $("abGrade").value));
+  else if (t.dataset.rep){ const [p,c] = t.dataset.rep.split("-").map(Number); formReps(repList(DAY).filter(x=>x.p===p && x.c===c)); }
   else if (t.id==="abPrint") formAbsence($("abDay").value, $("abGrade").value);
   else if (t.id==="rosterOut"){ Roster.clear(); renderAll(); }
   else if (t.dataset.needok) needDone(t.dataset.needok);
