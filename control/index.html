@@ -566,6 +566,7 @@ const ROSTER_API = "https://script.google.com/macros/s/AKfycbyJ5SHZ_fJlP2F-vtkR_
 const Roster = {
   KEY:"waed-control-roster", UNTIL:Date.parse("2027-01-08T00:00:00+03:00"), /* آخر اختبار الثلاثاء 5 يناير، ويومان للتقارير */ map:{}, role:"",
   name(seat){ return (this.map[seat]||[])[0] || "—"; },
+  noIds(){ return !!this.role && !Object.values(this.map).some(x=>x[1]); },
   id(seat){ return (this.map[seat]||[])[1] || ""; },
   set(o){ this.role = o.role; this.map = {}; o.rows.forEach(x=>{ this.map[x[0]] = [x[1], x[2]||""]; }); },
   restore(){ try{ const o = JSON.parse(localStorage.getItem(this.KEY)||"null"); if (o && Date.now() < this.UNTIL) this.set(o); else localStorage.removeItem(this.KEY); }catch(e){} },
@@ -579,10 +580,10 @@ const Roster = {
 };
 Roster.restore();
 function renderRoster(){
-  const on = !!Roster.role, el = $("rosterBar");
+  const on = Roster.noIds() ? "noid" : !!Roster.role, el = $("rosterBar");
   if (!ROSTER_API){ el.innerHTML = ""; return; }
   if (el.dataset.on===String(on)) return; el.dataset.on = on; // لا يُعاد الرسم أثناء كتابة الرمز
-  el.innerHTML = on ? `<div class="rbar"><span>أسماء الطلاب محمّلة على هذا الجهاز حتى نهاية الاختبارات.</span><button class="lnk" id="rosterOut">مسحها من الجهاز</button></div>`
+  el.innerHTML = on ? `<div class="rbar"><span>${on==="noid" ? "الأسماء محمّلة بدون الهويات. لتظهر الهويات اضغط «مسحها من الجهاز» ثم اكتب الرمز من جديد." : "أسماء الطلاب محمّلة على هذا الجهاز حتى نهاية الاختبارات."}</span><button class="lnk" id="rosterOut">مسحها من الجهاز</button></div>`
     : `<form class="rbar" id="rosterForm"><label for="rosterCode"><b>أسماء الطلاب</b> — اكتب الرمز لتظهر</label><input type="password" id="rosterCode" autocomplete="off" required><button class="big" style="min-height:0;padding:9px 18px">إظهار الأسماء</button></form>`;
 }
 document.addEventListener("submit", async e=>{
@@ -1439,14 +1440,14 @@ function openSupReport(n){
     const ex = exs[gi];
     showDlg(`<div class="dh"><h3>اللجنة ${n} — بلاغ الغياب</h3><p>الملاحظ: ${esc(procTxt(c, DAY, SUP_P))} · اختر المرحلة ثم علّم على الغائبين</p></div>
       <div class="db"><div class="pills" style="margin-bottom:6px">${exs.map((e,i)=>`<button type="button" data-gi="${i}" aria-pressed="${i===gi}">الصف ${GRADES[e.g]}<small>${esc(e.name)}${sel[e.id].size?` · ${nf(sel[e.id].size)} غائب`:""}</small></button>`).join("")}</div>
-      ${c.st[ex.g].map(o=>{ const on = sel[ex.id].has(o.seat); return `<label class="stu ${on?"abs":""}"><input type="checkbox" data-seat="${o.seat}" ${on?"checked":""}><span class="i num" style="width:44px">${o.seat}</span><span class="nm">${esc(o.name)}</span></label>`; }).join("")}</div>
+      ${c.st[ex.g].map(o=>{ const on = sel[ex.id].has(o.seat); return `<label class="stu ${on?"abs":""}"><input type="checkbox" data-seat="${o.seat}" ${on?"checked":""}><span class="i num" style="width:44px">${o.seat}</span><span class="nm">${esc(o.name)}${Roster.id(o.seat)?`<small class="num" style="display:block;color:var(--muted)">الهوية: ${esc(Roster.id(o.seat))}</small>`:""}</span></label>`; }).join("")}</div>
       <div class="df"><span class="num">الغياب في اللجنة: <b style="color:var(--bad)">${nf(total())}</b></span><span class="sp"></span><button class="big ghost" data-close style="min-height:0;padding:9px 16px">إلغاء</button><button class="big" id="toSign" style="min-height:0;padding:9px 18px">التالي: التوقيع</button></div>`);
     document.querySelectorAll("[data-gi]").forEach(b=>b.onclick=()=>{ gi = +b.dataset.gi; step1(); });
     document.querySelectorAll("[data-seat]").forEach(cb=>cb.onchange=()=>{ const k=+cb.dataset.seat; cb.checked?sel[ex.id].add(k):sel[ex.id].delete(k); step1(); });
     $("toSign").onclick = step2;
   };
   const step2 = ()=>{
-    const sum = exs.map(e=>`<div><b>الصف ${GRADES[e.g]} — ${esc(e.name)}:</b> ${sel[e.id].size ? [...sel[e.id]].sort().map(k=>`<span class="num">${k}</span> ${esc(SEAT[k].name)}`).join("، ") : "لا غياب"}</div>`).join("");
+    const sum = exs.map(e=>`<div><b>الصف ${GRADES[e.g]} — ${esc(e.name)}:</b> ${sel[e.id].size ? [...sel[e.id]].sort().map(k=>`<span class="num">${k}</span> ${esc(SEAT[k].name)}${Roster.id(k)?` <span class="num muted">(${esc(Roster.id(k))})</span>`:""}`).join("، ") : "لا غياب"}</div>`).join("");
     showDlg(`<div class="dh"><h3>اللجنة ${n} — التوقيع</h3><p>يوقّع المراقب والملاحظ ثم يُرسل البلاغ إلى آيباد الكنترول</p></div>
       <div class="db"><div class="sumlist">${sum}</div>
       <div class="sigtwo">
