@@ -639,7 +639,7 @@ const exBy = id => EXAMS.find(e=>e.id===id);
 /* ============ الحالة ============ */
 // رابط سكربت المزامنة (Apps Script). إذا كان فارغًا تبقى البيانات في هذا المتصفح فقط
 const RELAY = "https://script.google.com/macros/s/AKfycbw0wjlqefbNk8WZR1W80BXhmyJfG6KA3X-iiJ6r30pnUMv4HP3Q0JewCybCUSLIJPdw/exec";
-const VER = "2026-12-30.1"; // يُغيَّر مع كل نشر، فتُحدِّث الأجهزة المفتوحة نفسها
+const VER = "2026-12-30.2"; // يُغيَّر مع كل نشر، فتُحدِّث الأجهزة المفتوحة نفسها
 const KEY = "waed-control-demo-v6";
 let S;
 // يوم الاختبار من تاريخ الجهاز: آخر يوم اختبار بدأ، وقبل البداية أول يوم. DAY اليوم المعروض على هذا الجهاز وحده
@@ -1089,7 +1089,7 @@ function renderProcs(){
   const m = ((S.ex._proc||{})[PK(DAY,PROC_P)]) || {}, used = {};
   Object.entries(m).forEach(([n,t])=>{ if (t) used[t] = n; });
   const done = COMMS.filter(c=>m[c.n]).length;
-  const opts = cur => `<option value="">— اختر الملاحظ —</option>` + SPECS.map(sp=>`<optgroup label="${esc(sp.name)}">${sp.teachers.filter(t=>!isSup(t)).map(t=>{ const busy = used[t] && t!==cur;
+  const opts = cur => `<option value="">— اختر الملاحظ —</option>${cur && !ALL_T.includes(cur) ? `<option value="${esc(cur)}" selected>${esc(cur)}</option>` : ""}` + SPECS.map(sp=>`<optgroup label="${esc(sp.name)}">${sp.teachers.filter(t=>!isSup(t)).map(t=>{ const busy = used[t] && t!==cur;
     return `<option value="${esc(t)}" ${t===cur?"selected":""} ${busy?"disabled":""}>${esc(t)}${busy?` — اللجنة ${used[t]}`:""}</option>`; }).join("")}</optgroup>`).join("");
   const prev = DAY > 0;
   $("procView").innerHTML = `
