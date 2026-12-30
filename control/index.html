@@ -557,6 +557,7 @@ const STAGES = [
   { k:"auto",     label:"التصحيح الآلي",          short:"التصحيح\nالآلي" },
   { k:"analyzed", label:"الانتهاء من التحليل",     short:"الانتهاء من\nالتحليل" },
   { k:"analysis", label:"إرسال التحليل للإشراف",   short:"إرسال التحليل\nللإشراف" },
+  { k:"noor",     label:"الرصد في نور",           short:"الرصد\nفي نور" },
   { k:"audit",    label:"التدقيق",               short:"التدقيق" },
   { k:"closed",   label:"إغلاق المادة",           short:"إغلاق\nالمادة" }
 ];
@@ -638,7 +639,7 @@ const exBy = id => EXAMS.find(e=>e.id===id);
 /* ============ الحالة ============ */
 // رابط سكربت المزامنة (Apps Script). إذا كان فارغًا تبقى البيانات في هذا المتصفح فقط
 const RELAY = "https://script.google.com/macros/s/AKfycbw0wjlqefbNk8WZR1W80BXhmyJfG6KA3X-iiJ6r30pnUMv4HP3Q0JewCybCUSLIJPdw/exec";
-const VER = "2026-12-29.1"; // يُغيَّر مع كل نشر، فتُحدِّث الأجهزة المفتوحة نفسها
+const VER = "2026-12-30.1"; // يُغيَّر مع كل نشر، فتُحدِّث الأجهزة المفتوحة نفسها
 const KEY = "waed-control-demo-v6";
 let S;
 // يوم الاختبار من تاريخ الجهاز: آخر يوم اختبار بدأ، وقبل البداية أول يوم. DAY اليوم المعروض على هذا الجهاز وحده
@@ -735,7 +736,7 @@ function seed(){
     const papers = Object.values(s.recv).reduce((a,x)=>a+x.papers,0), absent = Object.values(s.recv).reduce((a,x)=>a+x.absent,0);
     s.essayStart = stamp(ex.day, fromMin(m), ex.t[0], { sig:`fake:${sigN++}`, papers, absent, by:ctl() });
     addLog(s.essayStart, `استُدعي لتصحيح المقالي واستلم ${papers} ورقة — ${ex.name}`, ex.id);
-    const steps = ex.day===0 ? ["essay","auto","analyzed","analysis","audit","closed"] : ex.id==="b1" ? ["essay","auto","analyzed","analysis"] : ex.id==="e3" ? ["essay","auto"] : ex.id==="b2" ? ["essay"] : [];
+    const steps = ex.day===0 ? ["essay","auto","analyzed","analysis","noor","audit","closed"] : ex.id==="b1" ? ["essay","auto","analyzed","analysis"] : ex.id==="e3" ? ["essay","auto"] : ex.id==="b2" ? ["essay"] : [];
     let d = ex.day;
     steps.forEach((k,i)=>{
       m += 50 + Math.floor(r()*70);
@@ -745,7 +746,7 @@ function seed(){
     });
   });
   // مادة من اليوم الأول بقيت عند التدقيق ليظهر تنبيه تأخير
-  ["audit","closed"].forEach(k=>delete S.ex.k2[k]);
+  ["noor","audit","closed"].forEach(k=>delete S.ex.k2[k]);
   S.log = S.log.filter(l=>!(l.ex==="k2" && /التدقيق|إغلاق/.test(l.what)));
   // سجل البلاغات: سطر واحد لكل لجنة في كل فترة
   const seen = {};
@@ -779,7 +780,7 @@ function info(ex){
     env:!!s.env, sort:!!s.sort, dist: sups.every(sp=>s.dist && s.dist[sp.name]),
     office: !!s.office || recS.length>0, // مواد استُلمت أوراقها قبل إضافة هذه الخطوة لا تتوقف عندها
     recv: recS.length===sups.length,
-    essay:!!s.essay, auto:!!s.auto, analyzed:!!s.analyzed, analysis:!!s.analysis, audit:!!s.audit, closed:!!s.closed
+    essay:!!s.essay, auto:!!s.auto, analyzed:!!s.analyzed, analysis:!!s.analysis, noor:!!(s.noor || s.audit || s.closed), audit:!!s.audit, closed:!!s.closed
   };
   const cur = (STAGES.find(x=>!done[x.k])||{}).k || null;
   return { s, list, sups, recS, got, absent, papers, reps, done, cur };
@@ -880,7 +881,7 @@ function renderAdmin(){
     else if (!I.done.recv) al.push({t:"info", h:ex.name, m:`لم تُستلم الأوراق بعد من: ${I.sups.filter(sp=>!I.s.recv[sp.name]).map(sp=>sp.name).join("، ")}`});
     else if (!I.s.essayStart) al.push({t:"warn", h:ex.name, m:"استُلمت كل المظاريف — بانتظار استدعاء المعلم للتصحيح"});
   });
-  all.forEach(({ex,I})=>{ if (I.done.analysis && !I.done.audit && !lateness(ex,I)) al.push({t:"info", h:ex.name, m:"أُرسل التحليل للإشراف — بانتظار التدقيق"}); });
+  all.forEach(({ex,I})=>{ if (I.done.analysis && !I.done.audit && !lateness(ex,I)) al.push({t:"info", h:ex.name, m:I.done.noor ? "رُصدت الدرجات في نور — بانتظار التدقيق" : "أُرسل التحليل للإشراف — بانتظار الرصد في نور"}); });
   $("alerts").innerHTML = al.length ? al.map(a=>`<div class="al ${a.t}"><span class="ic">${a.t==="info"?"i":"!"}</span><div><b>${esc(a.h)}</b>${esc(a.m)}</div></div>`).join("") : `<div class="empty">لا توجد تنبيهات — كل شيء في وقته.</div>`;
 
   const lg = S.log.slice().sort((a,b)=>a.day-b.day || a.time.localeCompare(b.time)).reverse().slice(0,80);
@@ -899,7 +900,7 @@ function openExamDetail(id){
     `<span>بلاغات الغياب</span><b class="num">${nf(I.reps)} من ${nf(I.list.length)} لجنة — موقّعة من المراقب والملاحظ</b>`,
     `<span>استلام الأوراق</span><b style="font-weight:500">${I.sups.map(sp=>{ const r = s.recv[sp.name]; return `${esc(sp.name)}: ${r?`<span class="num">${r.time}</span> · من ${r.from} إلى ${r.to} · ${nf(r.papers)} ورقة · ${nf(r.absent)} غياب`:"—"}`; }).join("<br>")}</b>`,
     line("استدعاء المعلم للتصحيح", s.essayStart),
-    ...["essay","auto","analyzed","analysis","audit","closed"].map(k=>line(stageLabel(k), s[k]))
+    ...["essay","auto","analyzed","analysis","noor","audit","closed"].map(k=>line(stageLabel(k), s[k]))
   ].join("");
   const sigs = [s.env&&s.env.sig?`<figure><img src="${sigSrc(s.env.sig)}" alt="توقيع ${esc(s.env.who)}"><figcaption>فتح المظروف — ${esc(s.env.who)}</figcaption></figure>`:"",
                 s.essayStart&&s.essayStart.sig?`<figure><img src="${sigSrc(s.essayStart.sig)}" alt="توقيع ${esc(s.essayStart.who)}"><figcaption>استلام الأوراق للتصحيح — ${esc(s.essayStart.who)}</figcaption></figure>`:""].join("");
@@ -1156,7 +1157,7 @@ function renderKiosk(){
   $("exPills").innerHTML = todays.map(e=>{ const I = info(e); return `<button aria-pressed="${e.id===CUR_EX}" data-pick="${e.id}">${esc(e.name)}<small>${I.done.closed?"أُغلقت":I.cur?stageLabel(I.cur):""}</small></button>`; }).join("");
   if (!CUR_EX){ $("flow").innerHTML = `<div class="empty">لا توجد اختبارات في هذا اليوم.</div>`; return; }
   const ex = exBy(CUR_EX), I = info(ex), s = I.s;
-  const order = ["env","sort","dist","office","recv","essayStart","essay","auto","analyzed","analysis","audit","closed"];
+  const order = ["env","sort","dist","office","recv","essayStart","essay","auto","analyzed","analysis","noor","audit","closed"];
   const isDone = k => k==="essayStart" ? !!s.essayStart : I.done[k];
   const curK = order.find(k=>!isDone(k)), lastK = (order.slice(0, curK ? order.indexOf(curK) : order.length).pop());
   const card = (k, n, title, meta, body) => {
@@ -1198,8 +1199,9 @@ function renderKiosk(){
   h += simple("auto",8,"التصحيح الآلي","تصحيح أوراق الاختيار من متعدد ورصد الدرجات","انتهى التصحيح الآلي");
   h += simple("analyzed",9,"الانتهاء من التحليل","إنهاء تحليل نتائج المادة بعد التصحيح الآلي","انتهى التحليل");
   h += simple("analysis",10,"إرسال التحليل للإشراف","إرسال تحليل نتائج المادة للإشراف","أُرسل التحليل للإشراف");
-  h += simple("audit",11,"التدقيق","مراجعة الرصد ومطابقة الأوراق والدرجات","اكتمل التدقيق");
-  h += simple("closed",12,"إغلاق المادة","يعتمده رئيس اللجنة بعد التدقيق","إغلاق المادة");
+  h += simple("noor",11,"الرصد في نور","رصد درجات المادة في نظام نور","تم الرصد في نور");
+  h += simple("audit",12,"التدقيق","مراجعة الرصد ومطابقة الأوراق والدرجات","اكتمل التدقيق");
+  h += simple("closed",13,"إغلاق المادة","يعتمده رئيس اللجنة بعد التدقيق","إغلاق المادة");
   $("flow").innerHTML = `<div class="step" style="grid-template-columns:1fr;border-style:dashed"><div><b>${esc(ex.name)}</b> <span class="muted">· الصف ${GRADES[ex.g]} · ${ex.p===1?"الفترة الأولى":"الفترة الثانية"} · ${esc(ex.t.join(" — "))}</span></div></div>` + h;
 }
 
