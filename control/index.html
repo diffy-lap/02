@@ -462,9 +462,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding:20px 20px calc(3
       <p class="muted" id="abSum" style="margin:0 0 8px"></p>
       <div class="panel tscroll" id="abList"></div>
     </div>
+    <div id="kDays"></div>
     <div id="procView" class="hidden"></div>
     <div class="kiosk-top" id="kTop">
-      <h2>مواد اليوم</h2><span class="sp"></span>
+      <h2 id="kTitle">مواد اليوم</h2><span class="sp"></span>
       <label>عضو الكنترول على الجهاز <select id="ctrlWho"></select></label>
     </div>
     <div id="kTrial"></div>
@@ -639,7 +640,7 @@ const exBy = id => EXAMS.find(e=>e.id===id);
 /* ============ الحالة ============ */
 // رابط سكربت المزامنة (Apps Script). إذا كان فارغًا تبقى البيانات في هذا المتصفح فقط
 const RELAY = "https://script.google.com/macros/s/AKfycbw0wjlqefbNk8WZR1W80BXhmyJfG6KA3X-iiJ6r30pnUMv4HP3Q0JewCybCUSLIJPdw/exec";
-const VER = "2026-12-30.2"; // يُغيَّر مع كل نشر، فتُحدِّث الأجهزة المفتوحة نفسها
+const VER = "2026-12-31.1"; // يُغيَّر مع كل نشر، فتُحدِّث الأجهزة المفتوحة نفسها
 const KEY = "waed-control-demo-v6";
 let S;
 // يوم الاختبار من تاريخ الجهاز: آخر يوم اختبار بدأ، وقبل البداية أول يوم. DAY اليوم المعروض على هذا الجهاز وحده
@@ -1144,7 +1145,21 @@ function renderAbs(){
   $("abList").innerHTML = all.length ? `<table class="abt"><thead><tr><th>الطالب</th><th>رقم الجلوس</th>${ids?"<th>رقم الهوية</th>":""}<th>الصف</th><th>اللجنة</th><th>المواد التي غاب عنها</th></tr></thead><tbody>${all.map(k=>`<tr><td><b>${esc(SEAT[k].name)}</b></td><td class="num">${k}</td>${ids?`<td class="num">${esc(Roster.id(k))}</td>`:""}<td>${GRADES[SEAT[k].g]}</td><td class="num">${SEAT[k].c}</td><td>${by[k].map(({ex,a})=>`<div>${esc(ex.name)} <span class="muted">— ${DAYS[ex.day].name} · ${a.src==="sup"?"بلاغ المراقب":"أضافه الكنترول"} ${esc(a.who)} <span class="num">${a.time}</span></span></div>`).join("")}</td></tr>`).join("")}</tbody></table>`
     : `<div class="empty">${q ? "لا توجد نتيجة لهذا البحث." : "لا يوجد غياب مسجّل."}</div>`;
 }
+// أزرار الأيام: الرجوع ليوم سابق لإكمال إجراءات مواده، والخطوات تُسجَّل بتاريخها الفعلي
+function renderKDays(){
+  const T = today(), left = i => dayExams(i).filter(e=>!info(e).done.closed).length;
+  $("kDays").innerHTML = `<div class="pills" role="group" aria-label="اليوم المعروض" style="margin-top:14px">${DAYS.map((d,i)=>{ const n = left(i);
+    return `<button data-kday="${i}" aria-pressed="${i===DAY}">${d.name}<small>${i>T ? "لم يبدأ" : !n ? "✓ أُغلقت كل المواد" : i===T ? "اليوم" : `باقي ${n===1?"مادة واحدة":n===2?"مادتان":n+" مواد"}`}</small></button>`; }).join("")}</div>`
+    + (DAY!==T ? `<div class="al warn" style="margin:0 0 14px;align-items:center"><span class="ic">!</span><div style="flex:1"><b>تعرض الآن يوم ${DAYS[DAY].name} ${DAYS[DAY].date}</b>${DAY<T ? "أكمل إجراءات مواده، وتُسجَّل كل خطوة بتاريخ اليوم." : "هذا اليوم لم يبدأ بعد."}</div><button class="big" data-kday="${T}" style="min-height:0;padding:9px 16px;font-size:.95rem">رجوع لليوم</button></div>` : "");
+  $("kTitle").textContent = DAY===T ? "مواد اليوم" : `مواد يوم ${DAYS[DAY].name}`;
+}
+function goDay(d){
+  DAY = d; $("dayPick").value = d;
+  const e = dayExams(d).find(x=>!info(x).done.closed); if (e) CUR_EX = e.id;
+  renderAll();
+}
 function renderKiosk(){
+  renderKDays(); $("kDays").classList.toggle("hidden", KTAB==="absent");
   renderKNeeds();
   document.querySelectorAll("[data-ktab]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ktab===KTAB));
   ["kTop","kTrial","kSig","kLate","kAbs","exPills","flow"].forEach(id=>$(id).classList.toggle("hidden", KTAB!=="exams")); $("procView").classList.toggle("hidden", KTAB!=="procs"); $("absView").classList.toggle("hidden", KTAB!=="absent");
@@ -1526,6 +1541,7 @@ document.addEventListener("click", e=>{
   else if (t.dataset.scomm) openSupReport(+t.dataset.scomm);
   else if (t.dataset.per){ SUP_P = +t.dataset.per; renderSup(); }
   else if (t.dataset.ktab){ KTAB = t.dataset.ktab; renderKiosk(); }
+  else if (t.dataset.kday) goDay(+t.dataset.kday);
   else if (t.dataset.pp){ PROC_P = +t.dataset.pp; renderProcs(); }
   else if (t.dataset.pcopy){
     const src = (S.ex._proc||{})[PK(DAY-1, PROC_P)] || (S.ex._proc||{})[PK(DAY-1, 1)];
@@ -1558,7 +1574,7 @@ $("dayPick").innerHTML = DAYS.map((d,i)=>`<option value="${i}">${d.name} ${d.dat
 $("abDay").innerHTML = `<option value="">كل الأيام</option>` + DAYS.map((d,i)=>`<option value="${i}">${d.name} ${d.date}</option>`).join("");
 $("abGrade").innerHTML += GRADES.map((g,i)=>`<option value="${i}">${g} الثانوي</option>`).join("");
 $("abDay").onchange = $("abGrade").onchange = $("abQ").oninput = ()=>renderAbs();
-$("dayPick").onchange = e=>{ DAY = +e.target.value; renderAll(); };
+$("dayPick").onchange = e=>goDay(+e.target.value);
 $("ctrlWho").innerHTML = CONTROL.map(n=>`<option>${esc(n)}</option>`).join("");
 // يبقى اسم العضو على جهازه بعد تحديث الصفحة، حتى لا يُسجَّل العمل باسم غيره
 let WHO = ""; try{ WHO = localStorage.getItem(KEY+"-who")||""; }catch(e){}
